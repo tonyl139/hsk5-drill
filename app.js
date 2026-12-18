@@ -70,7 +70,7 @@
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!actx) {
       actx = new AC();
-      const gain = actx.createGain(); gain.gain.value = 1.4;
+      const gain = actx.createGain(); gain.gain.value = 1.26; // sentence boost: 1.4 was slightly too loud, 10% softer
       const limit = actx.createDynamicsCompressor(); // stops the boost from clipping
       limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
       gain.connect(limit); limit.connect(actx.destination); out = gain;
