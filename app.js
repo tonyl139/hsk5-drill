@@ -71,6 +71,7 @@
       const limit = actx.createDynamicsCompressor(); // stops the boost from clipping
       limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
       gain.connect(limit); limit.connect(actx.destination); out = gain;
+      actx.addEventListener?.("statechange", () => keepRunning());
     }
     if (actx.state !== "running") actx.resume().catch(() => {});
     const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start();
@@ -127,16 +128,27 @@
   }
 
   const fallback = new Audio();
+  const talking = () => "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+  // After speaking, iPhone holds the sound system for a moment (its speaking flag stays on and Web Audio is
+  // paused). Starting the sentence then, or cancelling speech to force it, gave silence. So wait, up to 3 s,
+  // until the flag is off and Web Audio runs again, nudging it to resume. Never cancel speech here.
+  async function soundFree(my) {
+    const t0 = Date.now();
+    while (my === token && Date.now() - t0 < 3000) {
+      if (actx.state !== "running") actx.resume().catch(() => {});
+      else if (!talking()) return;
+      await wait(100);
+    }
+  }
   async function playSentence(c, my, loaded) {
     try {
       if (!actx) throw new Error("no Web Audio");
-      if (actx.state !== "running") await Promise.race([actx.resume(), wait(1000)]);
+      await soundFree(my);
       const buf = await loaded;
       if (my !== token) return;
       if (actx.state !== "running") throw new Error(actx.state);
       const s = actx.createBufferSource(); s.buffer = buf; s.playbackRate.value = RATE[S.settings.rate] ?? 1;
       s.connect(out); s.onended = () => { if (source === s) source = null; };
-      if ("speechSynthesis" in window && speechSynthesis.speaking) speechSynthesis.cancel(); // never over the word
       source = s; s.start();
     } catch {
       if (my !== token) return;
@@ -144,6 +156,8 @@
       fallback.play().catch(() => speak(c.x));
     }
   }
+  // If iPhone pauses Web Audio mid-sentence, pick it back up.
+  const keepRunning = () => { if (source && actx.state !== "running") actx.resume().catch(() => {}); };
 
   function playCard(c) {
     stopAudio(); const my = token;
