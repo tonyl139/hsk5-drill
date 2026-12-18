@@ -25,10 +25,17 @@
   }
 
   // Audio: the phone's own Chinese voice, word then sentence.
+  // Best first: Premium and Enhanced voices (downloaded in iPhone Settings) sound far more natural than compact ones.
+  const tier = v => (/premium/i.test(v.voiceURI + v.name) ? 2 : /enhanced|neural|natural/i.test(v.voiceURI + v.name) ? 1 : 0);
+  const quality = v => tier(v) * 2 + (/zh[-_]CN/i.test(v.lang) ? 1 : 0);
+  const zhVoices = () => ("speechSynthesis" in window ? speechSynthesis.getVoices() : []).filter(v => /^zh[-_](CN|Hans)/i.test(v.lang) || v.lang === "zh").sort((a, b) => quality(b) - quality(a));
+  const pickVoice = () => { const vs = zhVoices(); return vs.find(v => v.voiceURI === S.settings.voice) || vs[0] || null; };
+  const voiceLabel = v => v.name.replace(/\s*\((Enhanced|Premium)\)/i, "") + (tier(v) === 2 ? " · Premium" : tier(v) === 1 ? " · Enhanced" : "");
+
   function speak(...parts) {
     if (!("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
-    const voice = speechSynthesis.getVoices().find(v => /zh[-_]CN/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^zh/i.test(v.lang));
+    const voice = pickVoice();
     for (const text of parts) {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "zh-CN"; u.rate = S.settings.rate; if (voice) u.voice = voice;
@@ -147,9 +154,13 @@
         <div class="set"><span>New words a day</span>${seg("perDay", [[5, "5"], [10, "10"], [15, "15"], [20, "20"]])}</div>
         <div class="set"><span>Reviews a day</span>${seg("reviewCap", [[5, "5"], [10, "10"], [20, "20"]])}</div>
         <div class="set"><span>Choices</span>${seg("choices", [[2, "2"], [3, "3"]])}</div>
-        <div class="set"><span>Voice speed</span>${seg("rate", [[0.6, "Slow"], [0.85, "Normal"], [1, "Fast"]])}</div>
+        <div class="set"><span>Voice speed</span>${seg("rate", [[0.6, "Slow"], [0.85, "Normal"], [1, "Natural"]])}</div>
       </div>
       <p class="note">Changes to words a day start tomorrow.</p>
+      <h2>Voice</h2>
+      ${(() => { const vs = zhVoices(), cur = pickVoice(); return vs.length ? `<div class="list">${vs.map(v => `<button class="row" style="min-height:52px" data-voice="${esc(v.voiceURI)}"><span class="mid"><div>${esc(voiceLabel(v))}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${cur && v.voiceURI === cur.voiceURI ? "✓" : ""}</span></button>`).join("")}</div>`
+        : `<div class="list"><div class="set"><span class="small muted">No Chinese voice found on this device yet.</span></div></div>`; })()}
+      <p class="note">For a more natural voice, download one on your iPhone (once, about 2 minutes): <b>Settings → Accessibility → Spoken Content → Voices → Chinese (China mainland)</b>, pick a voice marked <b>Premium</b> or <b>Enhanced</b> (for example Lilian or Yu-shu) and tap download. Then close and reopen this app and choose it here.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
         ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
@@ -175,6 +186,7 @@
     if (el.dataset.pick != null) return pick(+el.dataset.pick);
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
+    if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); speak("你好，我们开始学习吧。"); return; }
     if (el.dataset.set) { const v = +el.dataset.val; S.settings[el.dataset.set] = v; save(); renderSettings(); return; }
     const act = el.dataset.act, t = today();
     if (act === "speak") { const c = byW[$(".card").dataset.w]; speak(c.w, c.x); }
@@ -190,7 +202,7 @@
   document.addEventListener("input", e => { if (e.target.matches(".search")) { query = e.target.value; const pos = e.target.selectionStart; renderBank(); const s = $(".search"); s.focus(); s.setSelectionRange(pos, pos); } });
   sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { updateBadge(); if (tab === "today" && !result) renderToday(); } });
-  if ("speechSynthesis" in window) speechSynthesis.getVoices();
+  if ("speechSynthesis" in window) { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged", () => { if (tab === "settings") renderSettings(); }); }
 
   fetch("data/cards.json").then(r => r.json()).then(data => {
     cards = data.cards; total = data.total || total; byW = Object.fromEntries(cards.map(c => [c.w, c]));
