@@ -53,10 +53,10 @@
   }
 
   // Recorded natural voice (Kokoro "Yunxi") for the sentence; the iPhone's own voice for the word
-  // (a recorded word alone had the wrong tone). Order, always: the word finishes, a 2 s gap, then the sentence.
+  // (a recorded word alone had the wrong tone). Order, always: the word finishes, a 1 s gap, then the sentence.
   // The sentence plays through Web Audio (unlocked inside the tap, with a volume boost), never while the
   // iPhone is still talking: iPhone turns other sound down while it speaks.
-  const GAP_MS = 2000;
+  const GAP_MS = 1000;
   const RATE = { 0.6: 0.9, 0.85: 1, 1: 1.08 }; // Web Audio speed also shifts pitch, so keep the change mild
   let actx = null, out = null, source = null, token = 0;
   const buffers = new Map();
