@@ -11,17 +11,25 @@ Files that exist are skipped, so adding cards only records the new ones.
 A one-character word whose usual reading differs from the card's (弹 dàn vs tán) is spoken with a
 homophone that has only the card's reading, so the word audio says the right sound.
 """
-import glob, hashlib, json, os, subprocess, sys, tempfile
+import glob, hashlib, json, os, re, subprocess, sys, tempfile
 import sherpa_onnx, soundfile as sf
 from pypinyin import pinyin, lazy_pinyin, Style
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPEAKER, VOICE_TAG = 50, "kokoro-yunxi"
+SPEAKER, VOICE_TAG = 50, "kokoro-yunxi-v2"  # v2: loudness-matched to the iPhone voice
 OVERRIDES = {"待": "呆"}  # dāi: no clean homophone by pypinyin; Kokoro reads 呆 as dāi
 
 
 def audio_name(text):
     return hashlib.sha1((VOICE_TAG + ":" + text).encode()).hexdigest()[:12] + ".mp3"
+
+
+def to_mp3(src, dst):
+    """Trim the lead-in silence and make it as loud as the iPhone voice: compress, then loudnorm to -14 LUFS, peak -1.5 dB."""
+    chain = ("silenceremove=start_periods=1:start_threshold=-50dB,"
+             "acompressor=threshold=-28dB:ratio=4:attack=5:release=80:makeup=6,"
+             "loudnorm=I=-14:TP=-1.5:LRA=7")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af", chain, "-ar", "44100", "-ac", "1", "-b:a", "64k", dst], check=True)
 
 
 def engine(m):
@@ -66,8 +74,7 @@ def main(model_dir):
             g = tts.generate(text, sid=SPEAKER, speed=speed)
             with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
                 sf.write(tmp.name, g.samples, g.sample_rate)
-                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-af", "silenceremove=start_periods=1:start_threshold=-50dB",
-                                "-ac", "1", "-b:a", "48k", f], check=True)
+                to_mp3(tmp.name, f)
             made += 1
     print(f"recorded {made} new files into audio/")
 

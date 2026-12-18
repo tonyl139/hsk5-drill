@@ -14,7 +14,7 @@ HANZI = re.compile(r"[\u4e00-\u9fff]")
 
 
 def audio_file(text):  # same names as content/make_audio.py
-    name = hashlib.sha1(("kokoro-yunxi:" + text).encode()).hexdigest()[:12] + ".mp3"
+    name = hashlib.sha1(("kokoro-yunxi-v2:" + text).encode()).hexdigest()[:12] + ".mp3"
     return name if os.path.exists(os.path.join(ROOT, "audio", name)) else None
 
 

@@ -55,6 +55,7 @@
   // Recorded natural voice (Kokoro "Yunxi"): word, then sentence, from audio/. Falls back to the phone's voice.
   const player = new Audio(); player.preload = "auto";
   const RATE = { 0.6: 0.75, 0.85: 1, 1: 1.15 };
+  const GAP_MS = 2000; // pause between the word and its sentence
   // The word: the iPhone's own voice (a recorded word alone had the wrong tone). The sentence: the recording.
   function playCard(c) {
     if (S.settings.voice !== "rec" || !c.a) return speak(c.w, c.x);
@@ -69,8 +70,8 @@
     voicesReady().then(() => {
       const u = new SpeechSynthesisUtterance(c.w), v = pickVoice();
       u.rate = Math.min(S.settings.rate, 0.85); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-CN";
-      let done = false; const go = () => { if (!done) { done = true; setTimeout(sentence, 250); } };
-      u.onend = go; u.onerror = go; setTimeout(go, 2500);
+      let done = false; const go = () => { if (!done) { done = true; setTimeout(sentence, GAP_MS); } };
+      u.onend = go; u.onerror = go; setTimeout(go, 4000); // in case the iPhone never reports the end
       speechSynthesis.speak(u);
     });
   }
