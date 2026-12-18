@@ -258,7 +258,7 @@ const Celebrate = (() => {
 
   const SCENES = [
     // 1 Strength: red energy gathers, he grows in three heavy stomps, leaps and slams the ground: the number lands with the dust.
-    { dur: 6.4, hit: 3.25, words: 3.95, T: { appear: 0.8, stomps: [1.75, 2.25, 2.7], jump: 3.0, slam: 3.25 },
+    { dur: 6.4, hit: 3.25, words: 3.95, key: 98, T: { appear: 0.8, stomps: [1.75, 2.25, 2.7], jump: 3.0, slam: 3.25 },
       draw(env, t) {
         const sp = SPIRITS[0], T = this.T, { ctx, W, cx, ny, gx, gy, R } = env, foot = gy + R;
         background(env, "#B3170C", "#2A0402", 0.5 + 0.5 * seg(t, 0, 3));
@@ -284,8 +284,8 @@ const Celebrate = (() => {
       sound(S, T) {
         S.noise({ at: 0, a: 1.2, d: 0.6, vol: 0.25, type: "lowpass", f: 120, f2: 260, q: 0.7 }); // energy rumbles in
         S.noise({ at: 0.1, a: 1.2, d: 0.2, vol: 0.05, type: "bandpass", f: 400, f2: 2400, q: 2 });
-        S.tone({ at: T.appear, f: 220, f2: 90, d: 0.25, vol: 0.22 });
-        S.tone({ at: 1.5, f: 45, f2: 110, glide: 1.5, type: "sawtooth", a: 1.4, d: 0.15, vol: 0.16, lp: 320 }); // he grows
+        S.tone({ at: T.appear, f: 196, f2: 98, d: 0.25, vol: 0.22 }); // key of G throughout
+        S.tone({ at: 1.5, f: 49, f2: 98, glide: 1.5, type: "sawtooth", a: 1.4, d: 0.15, vol: 0.16, lp: 320 }); // he grows
         T.stomps.forEach((s, i) => { S.kick({ at: s, f1: 110, f2: 40, d: 0.45, vol: 0.45 + i * 0.12 }); S.noise({ at: s, d: 0.25, vol: 0.12 + i * 0.04, type: "lowpass", f: 500 }); });
         S.noise({ at: T.jump, a: 0.23, d: 0.03, vol: 0.16, type: "bandpass", f: 3000, f2: 500, q: 1.5 }); // the drop
         S.kick({ at: T.slam, f1: 150, f2: 32, d: 1.0, vol: 0.8, drive: 3 }); // the fist slam
@@ -296,7 +296,7 @@ const Celebrate = (() => {
       } },
 
     // 2 Far sight: the eyes charge, then two beams sweep the screen in three passes, each stronger, and burn the number in.
-    { dur: 6.6, hit: 4.3, words: 4.85, T: { appear: 0.5, charge: 1.1, fire: 2.0, passes: [[2.0, 2.7], [2.85, 3.45], [3.6, 4.2]], hit: 4.3 },
+    { dur: 6.6, hit: 4.3, words: 4.85, key: 110, T: { appear: 0.5, charge: 1.1, fire: 2.0, passes: [[2.0, 2.7], [2.85, 3.45], [3.6, 4.2]], hit: 4.3 },
       aim(env, t) { // where the beams point at time t (the sound pans with it)
         const { W, H, cx, ny } = env, T = this.T, [p1, p2, p3] = T.passes;
         if (t >= p1[0] && t < p1[1]) { const f = E.inOut(seg(t, ...p1)); return { x: W * (-0.25 + 1.5 * f), y: H * (0.12 + 0.1 * Math.sin(f * Math.PI)), k: 0.55, w: 5 }; }
@@ -336,26 +336,26 @@ const Celebrate = (() => {
       },
       sound(S, T, env) {
         const pan = s => { const b = this.aim(env, s); return b ? clamp((b.x / env.W) * 2 - 1, -1, 1) : 0; };
-        S.tone({ at: T.appear, f: 330, f2: 660, d: 0.15, vol: 0.18 });
-        S.tone({ at: T.charge, f: 180, f2: 1500, glide: 0.86, type: "sawtooth", a: 0.84, d: 0.02, vol: 0.06, lp: 2600 }); // rising charge, cut just before the beams
-        S.tone({ at: T.charge, f: 183, f2: 1530, glide: 0.86, a: 0.84, d: 0.02, vol: 0.1 });
+        S.tone({ at: T.appear, f: 329.63, f2: 659.25, d: 0.15, vol: 0.18 }); // key of A major throughout
+        S.tone({ at: T.charge, f: 220, f2: 1760, glide: 0.86, type: "sawtooth", a: 0.84, d: 0.02, vol: 0.06, lp: 2600 }); // rising charge, cut just before the beams
+        S.tone({ at: T.charge, f: 220, f2: 1760, glide: 0.86, a: 0.84, d: 0.02, vol: 0.1 });
         S.noise({ at: T.charge, a: 0.84, d: 0.02, vol: 0.07, type: "highpass", f: 800, f2: 7000 });
         T.passes.forEach(([s, e], i) => {
           const v = 1 + i * 0.5, len = (i === 2 ? T.hit : e) - s;
-          S.tone({ at: s, f: 2600, f2: 240, d: 0.16, type: "square", vol: 0.045 * v, lp: 5000 }); // beam on
+          S.tone({ at: s, f: 2637.02, f2: 220, d: 0.16, type: "square", vol: 0.045 * v, lp: 5000 }); // beam on
           S.noise({ at: s, d: 0.12, vol: 0.16 * v, type: "bandpass", f: 3500, q: 1.5 });
-          S.tone({ at: s, f: 110 * (1 + i * 0.25), type: "sawtooth", a: 0.03, hold: len - 0.1, d: 0.1, vol: 0.045 * v, lp: 900 + 500 * i, pan }); // hum
+          S.tone({ at: s, f: [110, 138.59, 164.81][i], type: "sawtooth", a: 0.03, hold: len - 0.1, d: 0.1, vol: 0.045 * v, lp: 900 + 500 * i, pan }); // hum
           S.noise({ at: s, a: 0.03, hold: len - 0.1, d: 0.12, vol: 0.1 * v, type: "bandpass", q: 5, f: 900 + i * 400, f2: 3000 + i * 1500, pan }); // the sweep
         });
         S.kick({ at: T.hit, f1: 160, f2: 50, d: 0.5, vol: 0.55 });
         S.noise({ at: T.hit, d: 0.5, vol: 0.22, type: "highpass", f: 3000 });
-        [1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => S.bell({ at: T.hit + 0.02 + i * 0.06, f, vol: 0.09, d: 1.1, ratios: [1, 2, 3] }));
+        [880, 1108.73, 1318.51, 1760].forEach((f, i) => S.bell({ at: T.hit + 0.02 + i * 0.06, f, vol: 0.09, d: 1.1 })); // A major, like the pad
         S.pad({ at: T.hit, notes: [440, 554.37, 659.25], type: "triangle", a: 0.02, hold: 0.5, d: 1.4, vol: 0.06, lp: 3000 });
       } },
 
     // 3 Iron body: armour forms in three clanks, lightning strikes him three times and glances off, then a last
     // strike ricochets into the sky: the screen cracks and the number breaks through.
-    { dur: 6.8, hit: 3.95, words: 4.55, T: { appear: 0.7, clanks: [1.55, 1.9, 2.25], strikes: [2.6, 3.05, 3.45], final: 3.95 },
+    { dur: 6.8, hit: 3.95, words: 4.55, key: 98, T: { appear: 0.7, clanks: [1.55, 1.9, 2.25], strikes: [2.6, 3.05, 3.45], final: 3.95 },
       strikePath(env, i) { // where each bolt comes from, where it lands on him, where it glances off to
         const { W, H, gx, gy, R } = env, side = i % 2 ? 1 : -1, hit = { x: gx + side * R * 0.35, y: gy - R * 1.9 };
         return { side, sky: { x: gx + side * W * (0.15 + 0.1 * i), y: -30 }, hit, away: { x: side > 0 ? 4 : W - 4, y: hit.y - H * (0.04 + 0.08 * i) } };
@@ -388,8 +388,8 @@ const Celebrate = (() => {
       },
       sound(S, T) {
         S.noise({ at: 0, a: 1.1, d: 0.3, vol: 0.05, type: "bandpass", f: 1500, f2: 6000, q: 2 });
-        S.tone({ at: T.appear, f: 300, f2: 600, d: 0.15, vol: 0.18 });
-        T.clanks.forEach((c, i) => { S.bell({ at: c, f: 196 + i * 49, vol: 0.2, d: 0.5, ratios: [1, 2.4, 3.9, 5.6] }); S.noise({ at: c, d: 0.035, vol: 0.25, type: "highpass", f: 3500 }); S.kick({ at: c, f1: 220, f2: 90, d: 0.15, vol: 0.28 }); }); // armour
+        S.tone({ at: T.appear, f: 293.66, f2: 587.33, d: 0.15, vol: 0.18 }); // key of G major throughout
+        T.clanks.forEach((c, i) => { S.bell({ at: c, f: [196, 246.94, 293.66][i], vol: 0.2, d: 0.5, ratios: [1, 2, 3], metal: 1 }); S.noise({ at: c, d: 0.035, vol: 0.25, type: "highpass", f: 3500 }); S.kick({ at: c, f1: 220, f2: 90, d: 0.15, vol: 0.28 }); }); // armour
         S.pad({ at: T.strikes[0] - 0.3, notes: [392, 587.33], type: "sine", a: 0.3, hold: 1.2, d: 0.6, vol: 0.05, lp: 4000 }); // he stays calm under it
         T.strikes.forEach((at, i) => {
           const side = i % 2 ? 1 : -1;
@@ -397,8 +397,8 @@ const Celebrate = (() => {
           S.noise({ at, d: 0.14, vol: 0.5, type: "highpass", f: 1200 }); // the crack of the strike
           S.noise({ at, a: 0.01, d: 1.4, vol: 0.28, type: "lowpass", f: 700, f2: 70 }); // thunder
           S.kick({ at, f1: 90, f2: 38, d: 0.5, vol: 0.4 });
-          S.bell({ at, f: [740, 831, 932][i], vol: 0.2, d: 1.6, pan: side * 0.35 }); // rings off the iron skin, a new note each time
-          S.tone({ at: at + 0.03, f: 3400, f2: 700, glide: 0.3, d: 0.32, vol: 0.09, pan: s => clamp(side * 0.4 - side * 1.4 * seg(s, at + 0.03, at + 0.3), -1, 1) }); // ricochet
+          S.bell({ at, f: [987.77, 1174.66, 1567.98][i], vol: 0.2, d: 1.6, ratios: [1, 2, 3], metal: 1, pan: side * 0.35 }); // rings off the iron skin: B, D, G
+          S.tone({ at: at + 0.03, f: 3135.96, f2: 783.99, glide: 0.3, d: 0.32, vol: 0.09, pan: s => clamp(side * 0.4 - side * 1.4 * seg(s, at + 0.03, at + 0.3), -1, 1) }); // ricochet
           S.crackle({ at: at + 0.04, d: 0.18, n: 6, vol: 0.11, pan: -side * 0.8 }); // the glass cracks where it lands
         });
         const F = T.final;
@@ -406,14 +406,14 @@ const Celebrate = (() => {
         S.noise({ at: F, d: 0.2, vol: 0.65, type: "highpass", f: 900 });
         S.noise({ at: F, a: 0.01, d: 2.2, vol: 0.38, type: "lowpass", f: 900, f2: 60 });
         S.kick({ at: F, f1: 130, f2: 32, d: 1.0, vol: 0.75, drive: 2.5 });
-        S.bell({ at: F, f: 98, vol: 0.4, d: 3.2, ratios: [1, 1.48, 2, 2.7, 3.3] }); // gong
+        S.bell({ at: F, f: 98, vol: 0.4, d: 3.2, ratios: [1, 1.5, 2, 3], metal: 0.6 }); // gong on G
         S.crackle({ at: F + 0.02, d: 0.3, n: 12, vol: 0.11 });
-        [1318.51, 1567.98, 1975.53].forEach((f, i) => S.bell({ at: F + 0.08 + i * 0.07, f, vol: 0.08, d: 1.4, ratios: [1, 2] }));
+        [1567.98, 1975.53, 2349.32].forEach((f, i) => S.bell({ at: F + 0.08 + i * 0.07, f, vol: 0.08, d: 1.4 })); // G major
       } },
 
     // 4 Blazing fire: he lights a fire tornado around himself, flings fire that erupts across the screen, pulls it into a
     // ring around the number, and it all explodes. Lightning only flickers twice inside the ring.
-    { dur: 6.8, hit: 4.6, words: 5.2, T: { appear: 0.5, ignite: 1.0, erupts: [2.2, 2.6, 3.0, 3.4], gather: 3.6, bolts: [3.95, 4.3], hit: 4.6 },
+    { dur: 6.8, hit: 4.6, words: 5.2, key: 87.31, T: { appear: 0.5, ignite: 1.0, erupts: [2.2, 2.6, 3.0, 3.4], gather: 3.6, bolts: [3.95, 4.3], hit: 4.6 },
       vents(env) { const { W, H } = env; return [{ x: W * 0.15, y: H + 10, jet: 1 }, { x: W * 0.85, y: H + 10, jet: 1 }, { x: W * 0.2, y: H * 0.2 }, { x: W * 0.8, y: H * 0.16 }]; },
       draw(env, t) {
         const sp = SPIRITS[3], T = this.T, { ctx, W, H, cx, ny, gx, gy, R } = env, heat = seg(t, T.ignite, T.hit);
@@ -461,12 +461,12 @@ const Celebrate = (() => {
         gourd(env, gx, gy, R * appear * (1 + 0.08 * flex), sp, { aura: 0.4 + 0.4 * heat });
       },
       sound(S, T, env) {
-        S.tone({ at: T.appear, f: 260, f2: 520, d: 0.15, vol: 0.18 });
+        S.tone({ at: T.appear, f: 349.23, f2: 698.46, d: 0.15, vol: 0.18 }); // key of F major throughout
         S.noise({ at: T.ignite, a: 0.04, d: 0.7, vol: 0.45, type: "bandpass", f: 250, f2: 2400, q: 0.9 }); // ignition
         S.kick({ at: T.ignite, f1: 90, f2: 40, d: 0.4, vol: 0.35 });
         const build = T.hit - T.ignite - 0.2;
         S.noise({ at: T.ignite + 0.1, a: build, d: 0.1, vol: 0.22, type: "lowpass", f: 300, f2: 1600, q: 0.8 }); // the roar builds
-        S.tone({ at: T.ignite + 0.1, f: 55, f2: 82, type: "sawtooth", a: build, d: 0.1, vol: 0.08, lp: 260 });
+        S.tone({ at: T.ignite + 0.1, f: 87.31, f2: 130.81, type: "sawtooth", a: build, d: 0.1, vol: 0.08, lp: 260 });
         S.crackle({ at: T.ignite + 0.2, d: build, n: 36, vol: 0.05 });
         const vents = this.vents(env);
         T.erupts.forEach((e, i) => {
@@ -487,7 +487,7 @@ const Celebrate = (() => {
 
     // 5 Whirlpool: he rises into the middle and spins; a huge vortex spins up with him, faster and wider, then it
     // collapses: he drops back and the number pops out of the splash.
-    { dur: 7.0, hit: 4.6, words: 5.2, T: { appear: 0.5, rise: 1.0, spin: 1.4, collapse: 4.6, land: 5.0 }, w: cyanW, ang: cyanA,
+    { dur: 7.0, hit: 4.6, words: 5.2, key: 82.41, T: { appear: 0.5, rise: 1.0, spin: 1.4, collapse: 4.6, land: 5.0 }, w: cyanW, ang: cyanA,
       draw(env, t) {
         const sp = SPIRITS[4], T = this.T, { ctx, W, H, cx, ny, gx, gy, R } = env, w = this.w(t), th = this.ang(t);
         background(env, "#0A7F94", "#011A20", 0.5 + 0.5 * seg(t, 0, 1.5));
@@ -534,59 +534,62 @@ const Celebrate = (() => {
       },
       sound(S, T) {
         const w = this.w, th = this.ang, end = T.collapse, len = end - T.spin;
-        for (let i = 0; i < 8; i++) S.tone({ at: 0.15 + i * 0.13 + rand(0, 0.05), f: rand(500, 900), f2: rand(1300, 2000), glide: 0.06, d: 0.07, vol: 0.05 }); // bubbles as the water gathers
-        S.tone({ at: T.appear, f: 300, f2: 600, d: 0.15, vol: 0.18 });
-        S.tone({ at: T.rise, f: 220, f2: 520, glide: 0.4, d: 0.45, vol: 0.12 });
+        const pent = [659.25, 739.99, 830.61, 987.77, 1108.73], pick = () => pent[Math.floor(rand(0, 5))]; // key of E major: bubbles are pentatonic notes
+        for (let i = 0; i < 8; i++) { const f = pick(); S.tone({ at: 0.15 + i * 0.13 + rand(0, 0.05), f, f2: f * 2, glide: 0.06, d: 0.07, vol: 0.05 }); } // bubbles as the water gathers
+        S.tone({ at: T.appear, f: 329.63, f2: 659.25, d: 0.15, vol: 0.18 });
+        S.tone({ at: T.rise, f: 493.88, f2: 987.77, glide: 0.4, d: 0.45, vol: 0.12 });
         S.noise({ at: T.spin, a: len - 0.05, d: 0.05, vol: 0.5, type: "bandpass", q: 2.2, fCurve: s => 260 + 240 * w(s), gCurve: s => 0.35 + 0.65 * (0.5 + 0.5 * Math.cos(th(s) * 2)), pan: s => 0.5 * Math.sin(th(s)) }); // a whoosh twice per turn of the gourd
         S.noise({ at: T.spin, a: len - 0.05, d: 0.05, vol: 0.35, type: "lowpass", f: 90, f2: 200, q: 1.2 }); // deep water
-        S.tone({ at: T.spin, curve: s => 38 + 9 * w(s), a: len - 0.05, d: 0.05, vol: 0.25 }); // rises with the spin
-        for (let s = T.spin + 0.2; s < end - 0.1; s += 0.32 / (1 + w(s) * 0.5)) S.tone({ at: s + rand(0, 0.05), f: rand(350, 800), f2: rand(1200, 2200), glide: 0.05, d: 0.06, vol: 0.035 + 0.01 * w(s) });
+        S.tone({ at: T.spin, curve: s => 41.2 * (1 + w(s) / 4), a: len - 0.05, d: 0.05, vol: 0.25 }); // rises with the spin
+        for (let s = T.spin + 0.2; s < end - 0.1; s += 0.32 / (1 + w(s) * 0.5)) S.tone({ at: s + rand(0, 0.05), f: pick() / 2, f2: pick(), glide: 0.05, d: 0.06, vol: 0.035 + 0.01 * w(s) });
         S.noise({ at: end - 0.25, a: 0.24, d: 0.02, vol: 0.22, type: "bandpass", f: 3000, f2: 300, q: 1 }); // it drains
         S.kick({ at: end, f1: 110, f2: 38, d: 0.7, vol: 0.7 }); // the splash
         S.noise({ at: end, d: 0.7, vol: 0.45, type: "highpass", f: 1000, f2: 2600 });
-        S.tone({ at: end, f: 700, f2: 140, glide: 0.25, d: 0.3, vol: 0.22 });
-        for (let i = 0; i < 9; i++) S.tone({ at: end + 0.35 + i * 0.12 + rand(0, 0.05), f: rand(900, 1700), f2: rand(2000, 3000), glide: 0.04, d: 0.05, vol: 0.035 }); // droplets fall back
-        [659.25, 830.61, 987.77, 1318.51].forEach((f, i) => S.bell({ at: end + 0.05 + i * 0.07, f, vol: 0.09, d: 1.4, ratios: [1, 2, 3] }));
+        S.tone({ at: end, f: 659.25, f2: 164.81, glide: 0.25, d: 0.3, vol: 0.22 });
+        for (let i = 0; i < 9; i++) { const f = pick() * 2; S.tone({ at: end + 0.35 + i * 0.12 + rand(0, 0.05), f, f2: f * 1.4983, glide: 0.04, d: 0.05, vol: 0.035 }); } // droplets fall back
+        [659.25, 830.61, 987.77, 1318.51].forEach((f, i) => S.bell({ at: end + 0.05 + i * 0.07, f, vol: 0.09, d: 1.4 })); // E major
         S.kick({ at: T.land, f1: 160, f2: 70, d: 0.2, vol: 0.25 }); S.noise({ at: T.land, d: 0.15, vol: 0.16, type: "highpass", f: 2000 });
       } },
 
-    // 6 Invisible: mist, the spirit fades to a shimmer, passes straight through the number (it ripples), then bursts back.
-    { dur: 6.6, hit: 4.4, draw(env, t) {
+    // 6 Invisible: mist, the spirit fades to a shimmer, passes straight through the number (it ripples), slips off the
+    // edge, then quietly pops back into sight where it started: a small pop and a glint, no ring and no flash.
+    { dur: 6.6, hit: 4.4, key: 73.42, draw(env, t) {
       const sp = SPIRITS[5], { ctx, W, H, cx, ny, gx, gy, R } = env;
       background(env, "#1C46B8", "#030A21", 0.6 + 0.4 * seg(t, 0, 1.5));
       if (Math.random() < 0.25) env.P.add({ x: rand(-50, W + 50), y: rand(H * 0.1, H * 0.95), vx: rand(-20, 20), vy: rand(-10, 10), life: rand(2.5, 4), size: rand(60, 140), shape: "soft", c: Math.random() < 0.5 ? "#4C7DFF" : "#9DB8FF", a: 0.35, fadeIn: 1 });
-      const vis = seg(t, 0.5, 1.4) * (1 - seg(t, 1.6, 2.4)) + seg(t, 4.3, 4.45);
+      const vis = seg(t, 0.5, 1.4) * (1 - seg(t, 1.6, 2.4)) + seg(t, 4.3, 4.34);
       const path = seg(t, 2.4, 4.3), px = t < 2.4 ? gx : t < 4.3 ? -R * 2 + (W + R * 4) * E.inOut(path) : gx, py = t < 2.4 || t >= 4.3 ? gy : ny + R * 0.9 + Math.sin(path * TAU) * 10;
       if (t > 0.5 && t < 1.4 && Math.random() < 0.7) burst(env, gx + rand(-R, R), gy - rand(0, R * 2), ["#BFD2FF", "#FFFFFF"], 2, 60);
       const nAlpha = seg(t, 0.9, 1.6) * (t < 4.3 ? 0.55 : 1);
       if (t < 4.3) drawNumber(env, cx, ny, { alpha: nAlpha, slices: t < 2.4 ? null : y => { const d = Math.abs(px - cx), near = clamp(1 - d / (env.num.w * 0.9)); return near * 22 * Math.sin(y * 0.09 + t * 14); } });
-      else { drawNumber(env, cx, ny, { scale: 1 + 0.15 * (1 - E.out(seg(t, 4.3, 4.9))) }); glow(ctx, cx, ny, env.num.w * (0.9 + 0.06 * Math.sin(t * 3)), sp.c, 0.35); }
-      once(env, "hit", t, 4.3, () => { env.shake = 16; env.flash = 0.6; burst(env, gx, gy - R * 0.6, [sp.hi, "#FFFFFF", "#6E96FF"], 110, 900); });
-      shockwave(env, gx, gy - R * 0.6, seg(t, 4.3, 5.4), "#BFD2FF", Math.max(W, H) * 0.9, 14);
+      else { drawNumber(env, cx, ny, { alpha: 0.55 + 0.45 * seg(t, 4.3, 4.6) }); glow(ctx, cx, ny, env.num.w * (0.9 + 0.06 * Math.sin(t * 3)), sp.c, 0.35 * seg(t, 4.3, 4.8)); }
+      once(env, "hit", t, 4.3, () => { env.shake = 2; burst(env, gx, gy - R * 0.6, ["#FFFFFF", sp.hi], 14, 220); });
+      const tw = seg(t, 4.3, 4.65); // a glint on the body as it pops in
+      if (tw > 0 && tw < 1) { const k = Math.sin(tw * Math.PI), x = gx + R * 0.45, y = gy - R * 1.45, L = R * 1.1 * k; ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = `rgba(255,255,255,${0.9 * k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke(); ctx.restore(); glow(ctx, x, y, R * 0.5 * k, "#FFFFFF", 0.8 * k); }
       if (t > 1.6 && t < 4.3) { glow(ctx, px, py - R * 0.5, R * 2.6, sp.hi, 0.3); gourd(env, px, py, R, sp, { ghost: true, alpha: 1 }); if (Math.random() < 0.6) env.P.add({ x: px + rand(-R, R), y: py - rand(0, R * 2), vx: rand(-30, 30), vy: rand(-30, 10), life: 0.6, size: rand(1, 2.5), c: "#DCE6FF" }); }
-      gourd(env, t < 4.3 ? gx : gx, gy, R * (t < 1.6 ? E.out(seg(t, 0.5, 1.2)) : 1), sp, { alpha: vis, aura: 0.35 * vis });
+      gourd(env, gx, gy, R * (t < 1.6 ? E.out(seg(t, 0.5, 1.2)) : 1 + 0.1 * Math.sin(seg(t, 4.3, 4.52) * Math.PI)), sp, { alpha: vis, aura: 0.35 * vis });
     },
       T: { appear: 0.5, vanish: 1.6, pass: [2.4, 4.3], back: 4.3 }, // the times the drawing above uses
       sound(S, T, env) {
         const { W, R, cx } = env, [p0, p1] = T.pass, px = s => -R * 2 + (W + R * 4) * E.inOut(seg(s, p0, p1));
         const pan = s => clamp((px(s) / W) * 2 - 1, -1, 1), near = s => clamp(1 - Math.abs(px(s) - cx) / (env.num.w * 0.9));
-        [1567.98, 2093, 1760, 2349.32, 2637.02, 1975.53, 3135.96].forEach((f, i) => S.bell({ at: T.appear + i * 0.12, f, vol: 0.05, d: 0.6, ratios: [1, 2], pan: rand(-0.5, 0.5) })); // materialises
+        [1174.66, 1479.98, 1760, 1318.51, 2349.32, 1975.53, 2959.96].forEach((f, i) => S.bell({ at: T.appear + i * 0.12, f, vol: 0.05, d: 0.6, pan: rand(-0.5, 0.5) })); // materialises (key of D major throughout)
         S.noise({ at: T.appear, a: 0.5, d: 0.5, vol: 0.05, type: "highpass", f: 6000 });
-        S.tone({ at: 0.9, f: 523.25, a: 0.5, d: 0.9, vol: 0.04 }); // the faint number
+        S.tone({ at: 0.9, f: 587.33, a: 0.5, d: 0.9, vol: 0.04 }); // the faint number
         S.noise({ at: T.vanish, a: 0.3, d: 0.3, vol: 0.22, type: "bandpass", f: 700, f2: 7000, q: 1.5 }); // fwip: gone
-        S.tone({ at: T.vanish, f: 1400, f2: 300, glide: 0.7, a: 0.05, d: 0.7, vol: 0.06 });
+        S.tone({ at: T.vanish, f: 1760, f2: 440, glide: 0.7, a: 0.05, d: 0.7, vol: 0.06 });
         const len = p1 - p0;
-        S.noise({ at: p0, a: 0.3, hold: len - 0.5, d: 0.2, vol: 0.2, type: "bandpass", q: 4, fCurve: s => 900 + 650 * Math.sin(s * 9), pan }); // airy phasing that follows the ghost
-        S.noise({ at: p0, a: 0.3, hold: len - 0.5, d: 0.2, vol: 0.12, type: "bandpass", q: 4, fCurve: s => 1800 + 900 * Math.sin(s * 9 + 2), pan });
-        S.tone({ at: p0, curve: s => 660 + 70 * Math.sin(s * TAU * 9), a: 0.02, hold: len - 0.1, d: 0.08, vol: 0.14, gCurve: near, pan }); // warbles as it passes through the number
-        S.kick({ at: T.back, f1: 140, f2: 48, d: 0.5, vol: 0.6 });
-        S.noise({ at: T.back, d: 0.4, vol: 0.4, type: "bandpass", f: 2500, f2: 9000, q: 2.5 }); // shwing: back
-        S.tone({ at: T.back, f: 880, f2: 1760, glide: 0.08, d: 0.7, vol: 0.14 });
-        [587.33, 739.99, 880, 1174.66].forEach((f, i) => S.bell({ at: T.back + 0.04 + i * 0.06, f, vol: 0.08, d: 1.4, ratios: [1, 2, 3] }));
+        S.noise({ at: p0, a: 0.3, hold: len - 0.9, d: 0.35, vol: 0.2, type: "bandpass", q: 4, fCurve: s => 900 + 650 * Math.sin(s * 9), pan }); // airy phasing that follows the ghost, gone quiet before the pop
+        S.noise({ at: p0, a: 0.3, hold: len - 0.9, d: 0.35, vol: 0.12, type: "bandpass", q: 4, fCurve: s => 1800 + 900 * Math.sin(s * 9 + 2), pan });
+        S.tone({ at: p0, curve: s => 880 * (1 + 0.035 * Math.sin(s * TAU * 9)), a: 0.02, hold: len - 0.1, d: 0.08, vol: 0.14, gCurve: near, pan }); // warbles as it passes through the number
+        S.tone({ at: T.back, f: 587.33, f2: 1174.66, glide: 0.035, d: 0.22, vol: 0.38 }); // pop: back
+        S.noise({ at: T.back, d: 0.03, vol: 0.28, type: "bandpass", f: 2500, q: 1.5 });
+        S.bell({ at: T.back + 0.05, f: 2349.32, vol: 0.1, d: 1.0, pan: 0.3 }); // the glint
+        [1174.66, 1479.98, 1760].forEach((f, i) => S.bell({ at: T.back + 0.18 + i * 0.09, f, vol: 0.07, d: 1.4 })); // a soft D major
       } },
     // 7 Magic gourd: an old enchanted gourd opens; reality bends into its mouth, runes and the number are dragged in on
     // three pulls; the lid slams, a seal 封 stamps it shut, a beat of silence, then it bursts open and gives the number back.
-    { dur: 7.6, hit: 5.0, words: 5.6, T: { appear: 0.5, charge: 1.0, lid: 1.5, swirl: 1.7, pull: 2.2, swells: [2.65, 3.25, 3.8], swallow: 4.15, shut: 4.4, seal: 4.55, release: 5.0 },
+    { dur: 7.6, hit: 5.0, words: 5.6, key: 110, T: { appear: 0.5, charge: 1.0, lid: 1.5, swirl: 1.7, pull: 2.2, swells: [2.65, 3.25, 3.8], swallow: 4.15, shut: 4.4, seal: 4.55, release: 5.0 },
       RUNES: [..."乾坤日月封印灵宝"],
       pull(t) { // how hard the mouth pulls on everything (negative after the release: it springs back)
         const T = this.T; if (t >= T.release) return -0.35 * Math.exp(-(t - T.release) * 4) * Math.cos((t - T.release) * 14);
@@ -659,25 +662,26 @@ const Celebrate = (() => {
       sound(S, T) {
         S.pad({ at: 0, notes: [110, 164.81], type: "triangle", a: 1, hold: T.seal - 1, d: 0.1, vol: 0.06, lp: 700 }); // the old drone; it stops dead at the seal
         S.noise({ at: 0.2, a: 0.8, d: 0.5, vol: 0.04, type: "highpass", f: 7000 });
-        [1318.51, 1760, 2349.32].forEach((f, i) => S.bell({ at: T.appear + i * 0.08, f, vol: 0.06, d: 0.9, ratios: [1, 2] }));
+        [1318.51, 1760, 1975.53].forEach((f, i) => S.bell({ at: T.appear + i * 0.08, f, vol: 0.06, d: 0.9 })); // key of A minor throughout
         S.pad({ at: T.charge, notes: [220, 261.63, 329.63, 392], a: 0.5, hold: 0, d: 0.5, vol: 0.06, lp: 400, lp2: 2600 }); // mystical charge
-        S.tone({ at: T.lid, f: 260, f2: 620, glide: 0.25, type: "triangle", d: 0.35, vol: 0.12 }); // the lid lifts
+        S.tone({ at: T.lid, f: 220, f2: 440, glide: 0.25, type: "triangle", d: 0.35, vol: 0.12 }); // the lid lifts
         S.noise({ at: T.lid, a: 0.05, d: 0.45, vol: 0.13, type: "bandpass", f: 400, f2: 2600, q: 1.5 });
         S.noise({ at: T.swirl, a: 0.5, hold: T.swallow - T.swirl - 0.6, d: 0.1, vol: 0.2, type: "bandpass", q: 5, fCurve: s => 600 + 400 * Math.sin(s * TAU * 1.5) + 1600 * clamp(this.pull(s)), pan: s => 0.6 * Math.sin(s * TAU * 1.5) }); // swirling
         S.pad({ at: T.pull, notes: [146.83, 220, 293.66], type: "sawtooth", a: T.swallow - T.pull - 0.1, d: 0.1, vol: 0.045, lp: 300, lp2: 1800 });
         T.swells.forEach((s, i) => { // each pull: a swell into it, then a deep gulp
           S.noise({ at: s - 0.3, a: 0.26, d: 0.02, vol: 0.16 + i * 0.05, type: "lowpass", f: 300, f2: 2400 });
           S.noise({ at: s, d: 0.06, vol: 0.22, type: "bandpass", f: 1100, q: 1.2 });
-          S.tone({ at: s, f: 480 + i * 60, f2: 110, glide: 0.35, d: 0.4, vol: 0.18 }); S.kick({ at: s, f1: 90, f2: 40, d: 0.35, vol: 0.3 + i * 0.08 });
+          S.tone({ at: s, f: [440, 523.25, 659.25][i], f2: 110, glide: 0.35, d: 0.4, vol: 0.18 }); S.kick({ at: s, f1: 90, f2: 40, d: 0.35, vol: 0.3 + i * 0.08 });
         });
-        S.tone({ at: T.swallow, f: 700, f2: 70, glide: 0.25, d: 0.3, vol: 0.28 }); // swallowed
+        S.tone({ at: T.swallow, f: 880, f2: 110, glide: 0.25, d: 0.3, vol: 0.28 }); // swallowed
         S.kick({ at: T.shut, f1: 240, f2: 70, d: 0.18, vol: 0.6 }); S.noise({ at: T.shut, d: 0.07, vol: 0.38, type: "lowpass", f: 1800 }); // thock
-        S.bell({ at: T.seal, f: 87.31, vol: 0.45, d: 2.6, ratios: [1, 1.47, 2.09, 2.56, 3.13] }); // the sealing gong
-        [698.46, 880, 1046.5].forEach(f => S.bell({ at: T.seal + 0.01, f, vol: 0.09, d: 1.6, ratios: [1, 2, 3] }));
-        S.kick({ at: T.release, f1: 150, f2: 34, d: 0.9, vol: 0.85, drive: 2 }); // released
-        S.noise({ at: T.release, d: 0.8, vol: 0.38, type: "bandpass", f: 2500, f2: 300, q: 0.8 });
-        [1046.5, 1318.51, 1567.98, 2093, 2637.02].forEach((f, i) => S.bell({ at: T.release + 0.03 + i * 0.05, f, vol: 0.08, d: 1.2, ratios: [1, 2] }));
-        S.pad({ at: T.release + 0.02, notes: [261.63, 329.63, 392, 523.25], type: "triangle", a: 0.03, hold: 0.6, d: 1.6, vol: 0.07, lp: 3000 });
+        S.bell({ at: T.seal, f: 110, vol: 0.4, d: 2.6, ratios: [1, 1.5, 2, 3] }); // the seal: a low A, with a bare fifth high above
+        [1318.51, 1760].forEach(f => S.bell({ at: T.seal + 0.01, f, vol: 0.05, d: 1.6 }));
+        S.kick({ at: T.release, f1: 150, f2: 40, d: 0.6, vol: 0.5 }); // released: a soft burst, then a rising shimmer that stays open
+        S.noise({ at: T.release, d: 0.9, vol: 0.22, type: "bandpass", f: 2500, f2: 400, q: 0.8 });
+        [880, 1046.5, 1318.51, 1479.98, 1975.53, 2637.02].forEach((f, i) => S.bell({ at: T.release + 0.04 + i * 0.09, f, vol: 0.05, d: 1.8 })); // A C E F# B E: A minor with a magic sixth
+        S.pad({ at: T.release + 0.05, notes: [220, 329.63, 493.88], type: "sine", a: 0.5, hold: 0.8, d: 2.2, vol: 0.05, lp: 4000 }); // A, E, B: no third, it floats
+        S.pad({ at: T.release + 0.3, notes: [110, 164.81], type: "triangle", a: 0.8, hold: 0.6, d: 1.5, vol: 0.035, lp: 700 }); // the old drone returns
       } },
   ];
 
@@ -728,7 +732,7 @@ const Celebrate = (() => {
   // while the ring spins faster; 10-13.5 they are absorbed and the core beats like a heart; 13.5 flash; shards build the
   // diamond gourd; 14.2 reveal; then three fireworks and a calm finish.
   const msW = t => (t < 4.5 ? 0.25 : t < 6.5 ? 0.25 + 0.55 * seg(t, 4.5, 6.5) : t < 10.8 ? 0.8 + 3.7 * E.in(seg(t, 6.5, 10.8)) : 4.5); // ring spin, radians per second
-  const MILESTONE = { dur: 22, hit: 14.2, words: 15.2, spin: integrate(msW, 25), w: msW,
+  const MILESTONE = { dur: 22, hit: 14.2, words: 15.2, key: 65.41, spin: integrate(msW, 25), w: msW,
     T: { intro: [0.3, 0.9, 1.5, 2.1, 2.7, 3.3, 3.9], orbit: 4.5, beams: [6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5], merge: [9.9, 10.8], beats: [11.3, 12.05, 12.65, 13.1], flash: 13.5, hit: 14.2, fireworks: [16.0, 17.2, 18.4] },
     pos(env, i, t) {
       const { W, H, cx, R } = env, my = H * 0.42, ring = Math.min(W, H) * 0.34, conv = E.in(seg(t, ...this.T.merge)), a = (i / 7) * TAU - Math.PI / 2 + this.spin(t), r = ring * (1 - conv);
@@ -800,31 +804,31 @@ const Celebrate = (() => {
       T.intro.forEach((at, i) => {
         S.tone({ at, f: notes[i], type: "triangle", d: 0.9, vol: 0.12 }); S.tone({ at, f: notes[i] * 2, d: 0.6, vol: 0.04 });
         if (i === 0) S.kick({ at, f1: 120, f2: 45, d: 0.35, vol: 0.5 }); // stomp
-        if (i === 1) S.tone({ at, f: 2200, f2: 500, d: 0.15, type: "square", vol: 0.04, lp: 5000 }); // zap
-        if (i === 2) { S.noise({ at, d: 0.1, vol: 0.28, type: "highpass", f: 1500 }); S.bell({ at, f: 1480, vol: 0.08, d: 0.8, ratios: [1, 2.76, 5.4] }); } // strike and ring
+        if (i === 1) S.tone({ at, f: 2093, f2: 523.25, d: 0.15, type: "square", vol: 0.04, lp: 5000 }); // zap
+        if (i === 2) { S.noise({ at, d: 0.1, vol: 0.28, type: "highpass", f: 1500 }); S.bell({ at, f: 1567.98, vol: 0.08, d: 0.8, metal: 1 }); } // strike and ring
         if (i === 3) S.noise({ at, a: 0.02, d: 0.4, vol: 0.26, type: "bandpass", f: 400, f2: 2500, q: 0.9 }); // fwoosh
-        if (i === 4) S.tone({ at, f: 300, f2: 800, glide: 0.12, d: 0.15, vol: 0.18 }); // bloop
+        if (i === 4) S.tone({ at, f: 392, f2: 783.99, glide: 0.12, d: 0.15, vol: 0.18 }); // bloop
         if (i === 5) S.noise({ at, d: 0.3, vol: 0.15, type: "bandpass", f: 3000, f2: 8000, q: 2.5 }); // shwing
         if (i === 6) [1567.98, 2093, 2637.02].forEach((f, k) => S.bell({ at: at + k * 0.05, f, vol: 0.05, d: 0.6, ratios: [1, 2] })); // sparkle
       });
       const build = T.flash - T.orbit;
       S.pad({ at: T.orbit, notes: [130.81, 196], type: "triangle", a: 2, hold: build - 2.07, d: 0.03, vol: 0.06, lp: 400, lp2: 1800 }); // a chord grows under the ring
       S.noise({ at: T.orbit, a: 2, hold: build - 2.07, d: 0.03, vol: 0.09, type: "bandpass", q: 3, fCurve: s => 300 + 160 * this.w(s), gCurve: s => 0.5 + 0.5 * Math.cos(this.spin(s) * 7), pan: s => 0.5 * Math.sin(this.spin(s)) }); // a whoosh as each spirit passes
-      T.beams.forEach((at, i) => { S.tone({ at, f: 2400, f2: 400, d: 0.14, type: "square", vol: 0.035, lp: 4000 }); S.noise({ at, d: 0.08, vol: 0.15, type: "bandpass", f: 3500, q: 1.5 }); S.pad({ at, notes: [[130.81, 164.81, 196, 261.63, 329.63, 392, 523.25][i]], type: "sawtooth", a: 0.15, hold: T.flash - at - 0.24, d: 0.03, vol: 0.035, lp: 1200, detune: 6 }); }); // each beam adds a chord tone
+      T.beams.forEach((at, i) => { S.tone({ at, f: 2093, f2: 523.25, d: 0.14, type: "square", vol: 0.035, lp: 4000 }); S.noise({ at, d: 0.08, vol: 0.15, type: "bandpass", f: 3500, q: 1.5 }); S.pad({ at, notes: [[130.81, 164.81, 196, 261.63, 329.63, 392, 523.25][i]], type: "sawtooth", a: 0.15, hold: T.flash - at - 0.24, d: 0.03, vol: 0.035, lp: 1200, detune: 6 }); }); // each beam adds a chord tone
       const rise = T.flash - T.merge[0];
       const duck = s => 1 - 0.8 * Math.max(0, ...T.beats.map(b => (s >= b - 0.005 ? Math.exp(-(s - b) * 8) : 0))); // the riser ducks on each heartbeat
       S.noise({ at: T.merge[0], a: rise - 0.08, d: 0.02, vol: 0.2, type: "bandpass", f: 300, f2: 6000, q: 1.2, gCurve: duck }); // riser
-      S.tone({ at: T.merge[0], f: 100, f2: 420, glide: rise, type: "sawtooth", a: rise - 0.08, d: 0.02, vol: 0.06, lp: 1500 });
+      S.tone({ at: T.merge[0], f: 130.81, f2: 523.25, glide: rise, type: "sawtooth", a: rise - 0.08, d: 0.02, vol: 0.06, lp: 1500 });
       T.beats.forEach((b, k) => { S.kick({ at: b, f1: 95, f2: 40, d: 0.4, vol: 0.5 + k * 0.08, drive: 1.5 }); S.kick({ at: b + 0.16, f1: 85, f2: 38, d: 0.3, vol: 0.32 + k * 0.05, drive: 1.5 }); }); // heartbeat
       S.noise({ at: T.flash - 0.45, a: 0.38, d: 0.01, vol: 0.28, type: "highpass", f: 3000 }); // breath in, then a beat of quiet
       S.kick({ at: T.flash, f1: 140, f2: 30, d: 1.5, vol: 0.8, drive: 2.5 }); S.noise({ at: T.flash, d: 1.8, vol: 0.42, type: "lowpass", f: 3000, f2: 100 });
-      S.bell({ at: T.flash, f: 65.41, vol: 0.35, d: 3, ratios: [1, 1.48, 2, 2.7] });
-      for (let i = 0; i < 16; i++) S.bell({ at: T.flash + 0.1 + i * 0.035 + rand(0, 0.02), f: rand(2200, 5200), vol: 0.035, d: 0.35, ratios: [1, 2.76] }); // shards click into place
+      S.bell({ at: T.flash, f: 65.41, vol: 0.35, d: 3, ratios: [1, 1.5, 2, 3] });
+      for (let i = 0; i < 16; i++) S.bell({ at: T.flash + 0.1 + i * 0.035 + rand(0, 0.02), f: [2093, 2349.32, 2637.02, 3135.96, 3520, 4186.01][i % 6], vol: 0.035, d: 0.35 }); // shards click into place, on C major pentatonic notes
       S.fanfare(T.hit, true); S.kick({ at: T.hit, f1: 120, f2: 40, d: 0.8, vol: 0.6 });
-      S.noise({ at: T.hit, d: 0.6, vol: 0.2, type: "highpass", f: 5000 }); S.bell({ at: T.hit, f: 2637.02, vol: 0.1, d: 1.2, ratios: [1, 2] }); // a crystal ping as it forms
+      S.noise({ at: T.hit, d: 0.6, vol: 0.2, type: "highpass", f: 5000 }); S.bell({ at: T.hit, f: 2637.02, vol: 0.1, d: 1.2 }); // a crystal ping as it forms
       S.pad({ at: T.hit + 0.7, notes: [261.63, 329.63, 392, 523.25], type: "triangle", a: 0.3, hold: 2.5, d: 3, vol: 0.05, lp: 2500 });
       this.fireworks(env).forEach((p, i) => { const f = T.fireworks[i], pan = clamp((p.x / env.W) * 2 - 1, -1, 1);
-        S.tone({ at: f - 0.55, f: 700, f2: 2200, glide: 0.5, d: 0.5, vol: 0.05, pan }); S.kick({ at: f, f1: 200, f2: 55, d: 0.35, vol: 0.45, pan });
+        S.tone({ at: f - 0.55, f: 523.25, f2: 2093, glide: 0.5, d: 0.5, vol: 0.05, pan }); S.kick({ at: f, f1: 200, f2: 55, d: 0.35, vol: 0.45, pan });
         S.noise({ at: f, d: 0.7, vol: 0.3, type: "lowpass", f: 3500, f2: 300, pan }); S.crackle({ at: f + 0.3, d: 0.9, n: 18, vol: 0.06, pan }); });
       S.pad({ at: 19, notes: [523.25, 659.25, 783.99], type: "sine", a: 0.6, hold: 1.2, d: 2, vol: 0.04, lp: 5000 });
     } };
@@ -835,7 +839,8 @@ const Celebrate = (() => {
   const noiseBufs = new WeakMap(), SFX_GAIN = 0.42; // set so the loudest moments sit a little above the old fanfare
   function noiseBuf(ac) { let b = noiseBufs.get(ac); if (!b) { b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; noiseBufs.set(ac, b); } return b; }
   function shaper(k) { const c = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } return c; }
-  function Sfx(ac, a0, from = 0) {
+  function Sfx(ac, a0, from = 0, key = 0) { // key: the scene's root note in Hz; drum hits are tuned to it
+    const tune = f => { if (!key) return f; let best = f, err = Infinity; for (const r of [1, 1.5]) { const n = Math.round(Math.log2(f / (key * r))), g = key * r * 2 ** n, e = Math.abs(Math.log2(f / g)); if (e < err) { err = e; best = g; } } return best; }; // nearest root or fifth
     const master = ac.createGain(), comp = ac.createDynamicsCompressor();
     master.gain.value = SFX_GAIN; comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
     master.connect(comp); comp.connect(ac.destination);
@@ -864,9 +869,14 @@ const Celebrate = (() => {
       s.connect(fl); const g = voice(pan, at, at + len); curveGain(fl, gCurve, at, len).connect(g); env(g, at, a, vol, hold, d);
       s.start(T(at), Math.random() * 1.5); s.stop(T(at) + len + 0.05);
     }
-    const bell = ({ at, f, vol = 0.2, d = 1.2, pan, ratios = [1, 2.76, 5.4, 8.93] }) => ratios.forEach((r, i) => tone({ at, f: f * r, vol: vol / (1 + i * 0.8), a: 0.002, d: d / (1 + i * 0.7), pan })); // struck metal: partials that don't line up
+    // A tuned bell: partials on the harmonic series, so it stays in key. metal adds the clang of struck metal (partials that
+    // don't line up), only 50 ms long so it is heard as an attack, never as an out-of-tune note.
+    const bell = ({ at, f, vol = 0.2, d = 1.2, pan, ratios = [1, 2], metal = 0 }) => {
+      ratios.forEach((r, i) => tone({ at, f: f * r, vol: vol / (1 + i * 0.8), a: 0.002, d: d / (1 + i * 0.7), pan }));
+      if (metal) [2.76, 5.4, 8.93].forEach((r, i) => tone({ at, f: f * r, vol: (vol * metal) / (1.5 + i), a: 0.001, d: 0.05, pan }));
+    };
     function kick({ at, f1 = 140, f2 = 38, d = 0.6, vol = 0.8, drive = 0, pan }) { // a pitched thump, optionally driven hard
-      if (skip(at)) return; const o = ac.createOscillator(); o.frequency.setValueAtTime(f1, T(at)); o.frequency.exponentialRampToValueAtTime(f2, T(at) + d * 0.5);
+      if (skip(at)) return; const o = ac.createOscillator(); o.frequency.setValueAtTime(tune(f1), T(at)); o.frequency.exponentialRampToValueAtTime(tune(f2), T(at) + d * 0.5);
       let src = o; if (drive) { const w = ac.createWaveShaper(); w.curve = shaper(drive); o.connect(w); src = w; }
       const g = voice(pan, at, at + d); src.connect(g); env(g, at, 0.003, vol, 0, d); o.start(T(at)); o.stop(T(at) + d + 0.05);
       noise({ at, a: 0.001, d: 0.03, vol: vol * 0.3, type: "bandpass", f: 1800, q: 0.8, pan }); // the click of the hit: phone speakers can't play the deep part
@@ -917,7 +927,7 @@ const Celebrate = (() => {
     let sfx = null, a0 = 0;
     const startSound = () => { // schedule the scene's sounds once the audio clock runs (reduced motion: only from the big moment)
       if (!audio || sfx || audio.state !== "running" || !scene.sound) return;
-      const from = reduce ? scene.hit : env.t; a0 = audio.currentTime + 0.05 - from; sfx = Sfx(audio, a0, from); scene.sound(sfx, scene.T, env);
+      const from = reduce ? scene.hit : env.t; a0 = audio.currentTime + 0.05 - from; sfx = Sfx(audio, a0, from, scene.key); scene.sound(sfx, scene.T, env);
     };
     const audioTime = now => { // scene time as heard: what is coming out of the speaker now
       if (!sfx || audio.state !== "running") return null;
