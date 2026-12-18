@@ -165,7 +165,7 @@
   function cue(first, second) {
     audioUnlock(); if (!actx) return;
     const t0 = actx.currentTime + 0.02, master = actx.createGain();
-    master.gain.value = 0.32; master.connect(actx.destination);
+    master.gain.value = 0.384; master.connect(actx.destination); // +20% (was 0.32): it sounded quiet next to the voice
     [[NOTE[first], 0], [NOTE[second], 0.09]].forEach(([f, at]) => {
       for (const [mult, vol] of [[1, 1], [2, 0.18]]) { // note plus a soft octave for sparkle
         const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
@@ -181,7 +181,7 @@
   function fanfare() {
     audioUnlock(); if (!actx) return;
     const t0 = actx.currentTime + 0.03, master = actx.createGain();
-    master.gain.value = 0.3; master.connect(actx.destination); // peak about 0.43: a little above the chime
+    master.gain.value = 0.36; master.connect(actx.destination); // +20% with the cues: peak about 0.51, still above them
     const note = (f, at, len, vol, type = "triangle") => {
       const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
       o.type = type; o.frequency.value = f;
