@@ -11,7 +11,7 @@
   let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, sel = null, celebrate = false, filter = "all", query = "";
   let S = load();
   if (!S.settings.recVoice) { S.settings.voice = "rec"; S.settings.recVoice = 1; } // recorded voice is the default
-  if (S.settings.auto == null) S.settings.auto = true; // audio plays by itself after each answer
+  if (S.settings.auto == null) S.settings.auto = true; // chime on right answers (speaker icon on Today mutes it)
 
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return { ...Engine.fresh(), ...s, settings: { ...Engine.fresh().settings, ...s.settings } }; } catch {}
@@ -64,8 +64,8 @@
   const buffers = new Map();
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  function audioUnlock() { // must run inside the tap
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  function audioUnlock(type = "playback") { // must run inside the tap
+    try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!actx) {
       actx = new AC();
@@ -158,6 +158,22 @@
       fallback.play().catch(() => speak(c.x));
     }
   }
+  // Right answer: a short rising two-note chime, made here (no file). "ambient" mixes with your music and
+  // follows the silent switch, like a game sound; the word and sentence switch back to "playback".
+  function chime() {
+    audioUnlock("ambient"); if (!actx) return;
+    const t0 = actx.currentTime + 0.02, master = actx.createGain();
+    master.gain.value = 0.32; master.connect(actx.destination);
+    [[783.99, 0], [1174.66, 0.09]].forEach(([f, at]) => { // G5 then D6
+      for (const [mult, vol] of [[1, 1], [2, 0.18]]) { // note plus a soft octave for sparkle
+        const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
+        o.type = "sine"; o.frequency.value = f * mult;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + (at ? 0.42 : 0.22));
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.45);
+      }
+    });
+  }
+
   // If iPhone pauses Web Audio mid-sentence, pick it back up.
   const keepRunning = () => { if (source && actx.state !== "running") actx.resume().catch(() => {}); };
 
@@ -178,7 +194,7 @@
     const size = d.done.length + new Set(d.queue).size, at = d.done.length;
     const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak">${FLAME}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
       <div class="top-right"><div class="count">${size ? `${at} / ${size}` : ""}</div>
-        <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Play audio after each answer">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
+        <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Sound when you get it right">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
     const w = result ? result.w : Engine.current(S, t);
     if (!w) {
@@ -261,7 +277,7 @@
     result = { w, pick: opts[i], ok: r.ok, choices: opts, flip };
     if (navigator.vibrate) navigator.vibrate(r.ok ? 10 : [20, 40, 20]);
     save(); renderToday(); revealRight();
-    if (S.settings.auto) playCard(c); // still inside the tap, so iPhone allows the sound
+    if (S.settings.auto && r.ok) chime(); // right answers only, still inside the tap so iPhone allows it; wrong is silent
   }
 
   // ---------- Word bank ----------
