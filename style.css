@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --bg: #F2F2F7; --card: #FFFFFF; --fill: #E9E9EE; --ink: #000; --ink2: #3C3C4399; --ink3: #3C3C434D;
   --sep: #3C3C4329; --accent: #E8501A; --accent-ink: #fff; --good: #1F8A3B; --good-bg: #E3F4E7; --bad: #C4271C; --bad-bg: #FBE6E4;
-  --flame: #FF7A1A; --radius: 16px; --spring: cubic-bezier(.32,.72,0,1);
+  --accent-fill: var(--accent); --accent-grad: var(--accent-fill); --accent-soft: var(--fill); --radius: 16px; --spring: cubic-bezier(.32,.72,0,1);
   --tabs-h: calc(56px + env(safe-area-inset-bottom));
 }
 @media (prefers-color-scheme: dark) {
@@ -39,10 +39,10 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 /* Today */
 .top { display: flex; align-items: center; justify-content: space-between; margin: 4px 4px 12px; min-height: 44px; }
 .streak { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 20px; }
-.streak svg { width: 26px; height: 26px; }
+.streak svg { width: 28px; height: 28px; display: block; }
 .count { font-size: 15px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; margin: 0 4px 16px; }
-.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s var(--spring); }
+.bar > i { display: block; height: 100%; background: var(--accent-grad); border-radius: 3px; transition: width .4s var(--spring); }
 .card { background: var(--card); border-radius: 22px; padding: 20px; box-shadow: 0 1px 2px #0000000d; }
 .tag { font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: none; }
 .word-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -69,7 +69,7 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 .primary[disabled] { opacity: .35; cursor: default; }
 .primary[disabled]:active { transform: none; }
 .choice .mark { margin-left: auto; font-weight: 700; }
-.primary { display: block; width: 100%; min-height: 52px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 17px; margin-top: 16px; transition: transform .12s, opacity .12s; }
+.primary { display: block; width: 100%; min-height: 52px; border-radius: 14px; background: var(--accent-grad); color: var(--accent-ink); font-weight: 600; font-size: 17px; margin-top: 16px; transition: transform .12s, opacity .12s; }
 .primary:active { transform: scale(.98); opacity: .85; }
 .secondary { display: block; width: 100%; min-height: 48px; border-radius: 14px; background: var(--fill); font-weight: 600; margin-top: 10px; }
 .secondary:active { opacity: .6; }
@@ -87,9 +87,9 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 .choice.word.right .cp, .choice.word.wrong .cp { color: inherit; opacity: .8; }
 
 /* End of the day */
-.done { text-align: center; padding: 28px 20px 24px; }
+.done { text-align: center; padding: 28px 20px 24px; background: radial-gradient(130% 70% at 50% 0%, var(--accent-soft), var(--card) 75%); }
 .done .big { font-size: 56px; font-weight: 700; line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 8px; font-variant-numeric: tabular-nums; }
-.done .big svg { width: 52px; height: 52px; display: block; }
+.done .big svg { width: 56px; height: 56px; display: block; }
 .done .flame { position: relative; display: block; }
 .done .day-label { margin: 2px 0 0; }
 .done .headline { font-size: 22px; font-weight: 700; margin: 14px 0 4px; }
@@ -98,6 +98,14 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 .enter { animation: enter .35s var(--spring) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(8px) scale(.99); } }
 @media (prefers-reduced-motion: reduce) { .enter { animation: none; } .bar > i { transition: none; } }
+
+/* Theme (colours come from theme.js). The diamond brother gets a crystal sheen on buttons and a twinkle on his emblem. */
+.emblem { overflow: visible; }
+:root[data-theme="diamond"] .primary:not([disabled]) { box-shadow: inset 0 1px 0 #FFFFFFA6, inset 0 -1px 0 #4F7FA833, 0 2px 12px #7FB0FF40; }
+:root[data-theme="diamond"] .bar > i { box-shadow: inset 0 1px 0 #FFFFFF80; }
+.emblem.diamond .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 1.6s ease-in-out 2; }
+@keyframes twinkle { 50% { transform: scale(.55) rotate(45deg); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .emblem.diamond .spark { animation: none; } }
 
 /* Lists */
 .search { width: 100%; min-height: 40px; border-radius: 12px; border: 0; background: var(--fill); padding: 8px 14px; color: var(--ink); outline: none; }
@@ -118,15 +126,16 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile { background: var(--card); border-radius: var(--radius); padding: 14px 16px; }
 .tile .n { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile .n svg { width: 26px; height: 26px; vertical-align: -3px; margin-right: 2px; }
 .panel { background: var(--card); border-radius: var(--radius); padding: 16px; }
 .cal { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 4px; }
 .cal i { aspect-ratio: 1; border-radius: 4px; background: var(--fill); }
-.cal i.on { background: var(--accent); }
+.cal i.on { background: var(--accent-fill); }
 .cal i.today { box-shadow: inset 0 0 0 2px var(--ink); }
 .cal i.future { background: transparent; }
 .bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; }
 .bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 11px; color: var(--ink2); font-variant-numeric: tabular-nums; }
-.bars b { width: 100%; background: var(--accent); border-radius: 4px 4px 2px 2px; min-height: 3px; }
+.bars b { width: 100%; background: var(--accent-fill); border-radius: 4px 4px 2px 2px; min-height: 3px; }
 .bars b.none { background: var(--fill); }
 
 /* Settings */
@@ -190,3 +199,4 @@ main.has-bar { padding-bottom: calc(var(--tabs-h) + 96px); }
 .cheer.still .cheer-text, .cheer.still .cheer-go { transition: none; }
 @media (max-height: 700px) { .cheer-text { top: 71%; } .cheer-word { font-size: 26px; } .cheer-go { min-height: 48px; bottom: calc(env(safe-area-inset-bottom) + 14px); } }
 .set .seg button[data-preview] { min-width: 0; }
+@media (max-width: 360px) { .tile .n svg { display: none; } } /* iPhone SE: keep "7 days" on one line in the half-width tile */

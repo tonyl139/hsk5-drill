@@ -4,7 +4,6 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const view = $("#view"), sheet = $("#sheet");
-  const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--flame)" d="M12 1.8c1.2 3.8 6.3 6.4 6.3 12A6.3 6.3 0 0 1 12 20a6.3 6.3 0 0 1-6.3-6c0-2.6 1.3-4.4 2.8-5.9.3 2 1.3 3.2 2.5 3.7C10.7 8.4 10.8 5 12 1.8Z"/><path fill="#FFD23F" d="M12 11.2c.6 1.8 3 3 3 5.3a3 3 0 0 1-6 0c0-1.2.6-2 1.3-2.7.2.9.6 1.4 1.1 1.7-.1-1.7.1-3 .6-4.3Z"/></svg>`;
   const MUTED = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
   const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 
@@ -19,6 +18,7 @@
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} updateBadge(); };
   const today = () => Engine.dayOf(new Date());
+  Theme.apply(Engine.streak(S, today())); // before the first paint, so the colours never flash
 
   // Streak on the app icon (iOS 16.4+, Home Screen app, after notifications are allowed).
   function updateBadge() {
@@ -206,7 +206,7 @@
   function renderToday() {
     const t = today(), d = Engine.ensureDay(S, cards, t), streak = Engine.streak(S, t);
     const size = d.done.length + new Set(d.queue).size, at = d.done.length;
-    const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak">${FLAME}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
+    const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak, ${Theme.name(streak)}">${Theme.emblem(streak)}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
       <div class="top-right"><div class="count">${size ? `${at} / ${size}` : ""}</div>
         <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Sound on">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
@@ -218,7 +218,7 @@
       const missed = d.missed.filter(x => byW[x] && S.progress[x]);
       const more = left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`;
       view.innerHTML = head + (size ? `<div class="card done enter">
-          <div class="big"><span class="flame">${FLAME}</span><span class="num">${streak}</span></div>
+          <div class="big"><span class="flame">${Theme.emblem(streak)}</span><span class="num">${streak}</span></div>
           <p class="day-label muted small">${streak === 1 ? "day" : "days"} in a row</p>
           <p class="headline">Done for today</p>
           <p class="score"><b>${firstTry} of ${d.done.length}</b> right first try</p>
@@ -226,7 +226,7 @@
         ${missed.length ? `<h2>Missed today</h2><div class="list">${missed.map(x => { const c = byW[x]; return `<button class="row" data-word="${esc(x)}"><span class="zh">${esc(c.w)}</span>
           <span class="mid"><div>${esc(c.p)}</div><div class="small muted">${esc(c.m)}</div></span></button>`; }).join("")}</div>
           <p class="note">Tap a word to hear it again.</p>` : `<p class="note" style="text-align:center">No misses today.</p>`}`
-        : `<div class="card done enter"><div class="big">${FLAME}${streak}</div>
+        : `<div class="card done enter"><div class="big">${Theme.emblem(streak)}${streak}</div>
           <p class="headline">Nothing due today</p><p class="muted small" style="margin:0">No reviews or new words left.</p>${more}</div>`);
       if (cheer) showCelebration(streak, d.done.filter(x => !d.missed.includes(x)).length, d.done.length);
       return;
@@ -349,8 +349,8 @@
     const boxes = Array.from({ length: 7 }, (_, i) => learnt.filter(([, p]) => p.box === i + 1).length), maxBox = Math.max(1, ...boxes);
     view.innerHTML = `<h1>Stats</h1>
       <div class="tiles"><div class="tile"><div class="muted small">Learnt</div><div class="n">${learnt.length}</div><div class="tiny muted">of ${fmt(total)} HSK 5 words</div></div>
-        <div class="tile"><div class="muted small">Streak</div><div class="n">${plural(streak, "day")}</div><div class="tiny muted">Best ${plural(best, "day")}</div></div></div>
-      <h2>Last 12 weeks</h2><div class="panel"><div class="cal" aria-label="Days completed in the last 12 weeks">${cal}</div><p class="tiny muted" style="margin:10px 0 0">Orange: every card answered right. Columns are weeks, Monday on top.</p></div>
+        <div class="tile"><div class="muted small">Streak</div><div class="n">${Theme.emblem(streak)}${plural(streak, "day")}</div><div class="tiny muted">Best ${plural(best, "day")} · <span class="zh">${Theme.forStreak(streak).short || Theme.forStreak(streak).zh}</span></div></div></div>
+      <h2>Last 12 weeks</h2><div class="panel"><div class="cal" aria-label="Days completed in the last 12 weeks">${cal}</div><p class="tiny muted" style="margin:10px 0 0">Coloured: every card answered right. Columns are weeks, Monday on top.</p></div>
       <h2>Accuracy by week</h2><div class="panel"><div class="bars">${weeks.map((v, i) => `<div><span>${v == null ? "–" : v + "%"}</span><b class="${v == null ? "none" : ""}" style="height:${(v ?? 0) * 0.8}px"></b><span>${i === 7 ? "Now" : `-${7 - i}w`}</span></div>`).join("")}</div></div>
       <h2>Words per box</h2><div class="panel"><div class="bars">${boxes.map((v, i) => `<div><span>${v}</span><b class="${v ? "" : "none"}" style="height:${(v / maxBox) * 80}px"></b><span>${Engine.GAPS[i]}d</span></div>`).join("")}</div><p class="tiny muted" style="margin:10px 0 0">Each box is reviewed after the days shown. Box 7 is nearly mastered.</p></div>`;
   }
@@ -375,7 +375,7 @@
       <p class="note">Now using: <b>${S.settings.voice === "rec" ? "Yunxi (recorded) for sentences, iPhone voice for single words" : esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample. Recorded audio works offline; the iPhone voice reads cards that have no recording yet.</p>
       <h2>Streak celebration</h2>
       <div class="list"><div class="set"><span class="small">Preview day</span>${`<div class="seg" role="group">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button data-preview="${n}" aria-label="Day ${n}">${n}</button>`).join("")}<button data-preview="30" aria-label="Milestone">★</button></div>`}</div></div>
-      <p class="note">Each streak day brings the next of seven gourd spirits; on milestone days (7, 14, 30, 60, 90, 100, 365, then every 100 and every 365) all seven merge into the diamond gourd.</p>
+      <p class="note">Each streak day brings the next of seven gourd spirits; on milestone days (7, 14, 30, 60, 90, 100, 365, then every 100 and every 365) all seven merge into the diamond gourd. The app's colours follow the same brother: 大娃 red, 二娃 orange, 三娃 yellow, 四娃 green, 五娃 cyan, 六娃 blue, 七娃 purple, and crystal on milestone days.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
         ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
@@ -390,6 +390,7 @@
   // ---------- Router and events ----------
   function render() {
     if (tab !== "today") result = null;
+    Theme.apply(Engine.streak(S, today())); // colours follow the streak's gourd brother (theme.js)
     view.classList.remove("has-bar");
     document.querySelectorAll(".tabs button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
     ({ today: renderToday, bank: renderBank, stats: renderStats, settings: renderSettings })[tab]();
