@@ -69,12 +69,52 @@ h2 { font-size: 20px; font-weight: 600; margin: 24px 4px 8px; }
 .primary:active { transform: scale(.98); opacity: .85; }
 .secondary { display: block; width: 100%; min-height: 48px; border-radius: 14px; background: var(--fill); font-weight: 600; margin-top: 10px; }
 .secondary:active { opacity: .6; }
-.done { text-align: center; padding: 28px 20px; }
-.done .big { font-size: 56px; font-weight: 700; line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.done .big svg { width: 52px; height: 52px; }
+.top-right { display: flex; align-items: center; gap: 4px; }
+.auto { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--ink2); transition: transform .12s, background .12s; }
+.auto:active { transform: scale(.9); background: var(--fill); }
+.auto[aria-pressed="true"] { color: var(--accent); }
+.auto svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Flipped review: the meaning is the question, the choices are words */
+.meaning { font-size: 26px; line-height: 1.3; font-weight: 600; margin: 10px 0 6px; }
+.choice.word .cw { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.choice.word .zh { font-size: 24px; font-weight: 600; }
+.choice.word .cp { font-size: 16px; font-weight: 400; color: var(--ink2); }
+.choice.word.right .cp, .choice.word.wrong .cp { color: inherit; opacity: .8; }
+
+/* End of the day */
+.done { text-align: center; padding: 28px 20px 24px; }
+.done .big { font-size: 56px; font-weight: 700; line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.done .big svg { width: 52px; height: 52px; display: block; }
+.done .flame { position: relative; display: block; }
+.done .day-label { margin: 2px 0 0; }
+.done .headline { font-size: 22px; font-weight: 700; margin: 14px 0 4px; }
+.done .score { font-size: 17px; margin: 0; color: var(--ink2); }
+.done .score b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.party .flame svg { animation: flame-pop .7s var(--spring) both; transform-origin: 50% 85%; }
+.party .num { animation: num-pop .5s .25s cubic-bezier(.34,1.56,.64,1) both; }
+.party .day-label, .party .headline, .party .score, .party .primary { animation: enter .4s var(--spring) both; }
+.party .headline { animation-delay: .35s; } .party .score { animation-delay: .45s; } .party .primary { animation-delay: .55s; }
+@keyframes flame-pop { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes num-pop { from { transform: scale(.5); opacity: 0; } }
+.sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.sparks i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--flame); opacity: 0;
+  animation: spark .8s .2s cubic-bezier(.2,.7,.3,1) forwards; }
+.sparks i:nth-child(even) { background: #FFD23F; width: 5px; height: 5px; margin: -2.5px; }
+.sparks i:nth-child(1) { --a: 0deg; }
+.sparks i:nth-child(2) { --a: 36deg; }
+.sparks i:nth-child(3) { --a: 72deg; }
+.sparks i:nth-child(4) { --a: 108deg; }
+.sparks i:nth-child(5) { --a: 144deg; }
+.sparks i:nth-child(6) { --a: 180deg; }
+.sparks i:nth-child(7) { --a: 216deg; }
+.sparks i:nth-child(8) { --a: 252deg; }
+.sparks i:nth-child(9) { --a: 288deg; }
+.sparks i:nth-child(10) { --a: 324deg; }
+@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-56px) scale(.4); } }
 .enter { animation: enter .35s var(--spring) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(8px) scale(.99); } }
-@media (prefers-reduced-motion: reduce) { .enter { animation: none; } .bar > i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .enter, .party *, .party .flame svg { animation: none !important; } .sparks { display: none; } .bar > i { transition: none; } }
 
 /* Lists */
 .search { width: 100%; min-height: 40px; border-radius: 12px; border: 0; background: var(--fill); padding: 8px 14px; color: var(--ink); outline: none; }

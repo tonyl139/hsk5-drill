@@ -1,4 +1,4 @@
-// Run: node --test test/
+// Run: node --test test/engine.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const E = require("../engine.js");
@@ -111,4 +111,47 @@ test("choices are shuffled but stable for the same try", () => {
   const s = E.fresh();
   assert.deepEqual(E.choices(s, byW.w3, 3), E.choices(s, byW.w3, 3));
   assert.equal(new Set(E.choices(s, byW.w3, 2)).size, 2);
+});
+
+test("flipped: only reviews, about half, same all day", () => {
+  const s = E.fresh();
+  E.ensureDay(s, cards, 100);
+  assert.equal(E.flipped(s, byW.w0, 100), false); // new word
+  finishDay(s, 100);
+  const day = 101, d = E.ensureDay(s, cards, day);
+  const flips = cards.slice(0, 10).map(c => E.flipped(s, c, day));
+  assert.ok(flips.some(Boolean) && flips.some(f => !f));
+  assert.deepEqual(cards.slice(0, 10).map(c => E.flipped(s, c, day)), flips);
+  d.missed.push("w0");
+  assert.equal(E.flipped(s, byW.w0, day), false); // a retry is never flipped
+  const big = Array.from({ length: 400 }, (_, i) => "k" + i), s2 = E.fresh();
+  for (const w of big) s2.progress[w] = { first: 1 };
+  s2.days[5] = { missed: [] };
+  const share = big.filter(w => E.flipped(s2, { w }, 5)).length / big.length;
+  assert.ok(share > 0.4 && share < 0.6, String(share));
+});
+
+test("flipped answer: right is the word; wrong word is not stored as a meaning", () => {
+  const s = E.fresh();
+  E.ensureDay(s, cards, 100);
+  const r = E.answer(s, byW.w0, "w5", 100, "app", true);
+  assert.equal(r.ok, false);
+  assert.equal(r.right, "w0");
+  assert.deepEqual(s.progress.w0.picks, []);
+  assert.equal(s.attempts.at(-1).flip, 1);
+  E.ensureDay(s, cards, 100).queue.splice(0, 9); // only w0 left
+  assert.equal(E.answer(s, byW.w0, "w0", 100, "app", true).ok, true);
+});
+
+test("wordChoices: right word plus same-length words with no shared gloss", () => {
+  const cs = [
+    { w: "安装", m: "to install; to fit", d: [] }, { w: "装", m: "to install; to pretend", d: [] },
+    { w: "安装工", m: "fitter", d: [] }, { w: "设置", m: "to fit (out)", d: [] },
+    { w: "办法", m: "way; method", d: [] }, { w: "保险", m: "insurance", d: [] }, { w: "表演", m: "to perform", d: [] },
+  ];
+  const s = E.fresh(), opts = E.wordChoices(s, cs, cs[0], 3);
+  assert.equal(opts.length, 3);
+  assert.ok(opts.includes("安装"));
+  for (const w of opts) assert.ok(["安装", "办法", "保险", "表演"].includes(w), w);
+  assert.deepEqual(E.wordChoices(s, cs, cs[0], 3), opts);
 });

@@ -5,11 +5,13 @@
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const view = $("#view"), sheet = $("#sheet");
   const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--flame)" d="M12 1.8c1.2 3.8 6.3 6.4 6.3 12A6.3 6.3 0 0 1 12 20a6.3 6.3 0 0 1-6.3-6c0-2.6 1.3-4.4 2.8-5.9.3 2 1.3 3.2 2.5 3.7C10.7 8.4 10.8 5 12 1.8Z"/><path fill="#FFD23F" d="M12 11.2c.6 1.8 3 3 3 5.3a3 3 0 0 1-6 0c0-1.2.6-2 1.3-2.7.2.9.6 1.4 1.1 1.7-.1-1.7.1-3 .6-4.3Z"/></svg>`;
+  const MUTED = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
   const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 
-  let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, filter = "all", query = "";
+  let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, celebrate = false, filter = "all", query = "";
   let S = load();
   if (!S.settings.recVoice) { S.settings.voice = "rec"; S.settings.recVoice = 1; } // recorded voice is the default
+  if (S.settings.auto == null) S.settings.auto = true; // audio plays by itself after each answer
 
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return { ...Engine.fresh(), ...s, settings: { ...Engine.fresh().settings, ...s.settings } }; } catch {}
@@ -175,35 +177,53 @@
     const t = today(), d = Engine.ensureDay(S, cards, t), streak = Engine.streak(S, t);
     const size = d.done.length + new Set(d.queue).size, at = d.done.length;
     const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak">${FLAME}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
-      <div class="count">${size ? `${at} of ${size} today` : ""}</div></div>
+      <div class="top-right"><div class="count">${size ? `${at} / ${size}` : ""}</div>
+        <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Play audio after each answer">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
     const w = result ? result.w : Engine.current(S, t);
     if (!w) {
-      const left = cards.filter(c => !S.progress[c.w]).length;
-      view.innerHTML = head + `<div class="card done enter"><div class="big">${FLAME}${streak}</div>
-        <p style="font-size:20px;font-weight:600;margin:8px 0 4px">${size ? "Done for today" : "Nothing due today"}</p>
-        <p class="muted small" style="margin:0">${size ? `${plural(at, "word")} answered right. Your streak is safe.` : "No reviews or new words left."}</p>
-        ${left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`}</div>`;
+      const left = cards.filter(c => !S.progress[c.w]).length, party = celebrate && size; celebrate = false;
+      const firstTry = d.done.filter(x => !d.missed.includes(x)).length;
+      const missed = d.missed.filter(x => byW[x] && S.progress[x]);
+      const more = left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`;
+      view.innerHTML = head + (size ? `<div class="card done${party ? " party" : " enter"}">
+          <div class="big"><span class="flame">${FLAME}${party ? `<span class="sparks" aria-hidden="true">${"<i></i>".repeat(10)}</span>` : ""}</span><span class="num">${streak}</span></div>
+          <p class="day-label muted small">${streak === 1 ? "day" : "days"} in a row</p>
+          <p class="headline">Done for today</p>
+          <p class="score"><b>${firstTry} of ${d.done.length}</b> right first try</p>
+          ${more}</div>
+        ${missed.length ? `<h2>Missed today</h2><div class="list">${missed.map(x => { const c = byW[x]; return `<button class="row" data-word="${esc(x)}"><span class="zh">${esc(c.w)}</span>
+          <span class="mid"><div>${esc(c.p)}</div><div class="small muted">${esc(c.m)}</div></span></button>`; }).join("")}</div>
+          <p class="note">Tap a word to hear it again.</p>` : `<p class="note" style="text-align:center">No misses today.</p>`}`
+        : `<div class="card done enter"><div class="big">${FLAME}${streak}</div>
+          <p class="headline">Nothing due today</p><p class="muted small" style="margin:0">No reviews or new words left.</p>${more}</div>`);
       return;
     }
     const c = byW[w], p = S.progress[w], isNewWord = !p || p.first == null;
-    const tag = result ? "" : d.missed.includes(w) ? "Once more" : isNewWord ? "New word" : "Review";
-    const opts = result ? result.choices : Engine.choices(S, c, S.settings.choices);
+    const flip = result ? result.flip : Engine.flipped(S, c, t);
+    const tag = result ? "" : d.missed.includes(w) ? "Once more" : isNewWord ? "New word" : flip ? "Review · pick the Chinese" : "Review";
+    const opts = result ? result.choices : flip ? Engine.wordChoices(S, cards, c, S.settings.choices) : Engine.choices(S, c, S.settings.choices);
+    const rightOpt = flip ? c.w : c.m;
+    const label = m => flip ? `<span class="cw"><span class="zh">${esc(m)}</span><span class="cp">${esc(byW[m]?.p)}</span></span>` : `<span>${esc(m)}</span>`;
     const choice = (m, i) => {
-      let cls = "choice", mark = "";
-      if (result) { if (m === c.m) { cls += " right"; mark = "✓"; } else if (m === result.pick) { cls += " wrong"; mark = "✕"; } else cls += " dim"; }
-      return `<button class="${cls}" data-pick="${i}" ${result ? "disabled" : ""}><span>${esc(m)}</span><span class="mark" aria-hidden="true">${mark}</span></button>`;
+      let cls = "choice" + (flip ? " word" : ""), mark = "";
+      if (result) { if (m === rightOpt) { cls += " right"; mark = "✓"; } else if (m === result.pick) { cls += " wrong"; mark = "✕"; } else cls += " dim"; }
+      return `<button class="${cls}" data-pick="${i}" ${result ? "disabled" : ""}>${label(m)}<span class="mark" aria-hidden="true">${mark}</span></button>`;
     };
+    const body = flip && !result
+      ? `<div class="meaning">${esc(c.m)}</div>`
+      : `<div class="word-row"><div><div class="hanzi zh">${esc(c.w)}</div><div class="pinyin">${esc(c.p)}</div></div>
+        <button class="speak" data-act="speak" aria-label="Play audio">${SPEAKER}</button></div>
+      <div class="sentence"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div>${result ? `<div class="en">${esc(c.e)}</div>` : ""}</div>`;
+    const status = result ? (result.ok ? "Right." : flip ? `Wrong. The word is ${esc(c.w)}, ${esc(c.p)}.` : `Wrong. It means ${esc(c.m)}.`) + " " + esc(c.e) : "";
     view.classList.toggle("has-bar", !!result);
     view.innerHTML = head + `<div class="card${result ? "" : " enter"}" data-w="${esc(w)}">
       <div class="tag">${tag || "&nbsp;"}</div>
-      <div class="word-row"><div><div class="hanzi zh">${esc(c.w)}</div><div class="pinyin">${esc(c.p)}</div></div>
-        <button class="speak" data-act="speak" aria-label="Play audio">${SPEAKER}</button></div>
-      <div class="sentence"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div>${result ? `<div class="en">${esc(c.e)}</div>` : ""}</div></div>
-      <div class="choices" role="group" aria-label="What does ${esc(c.w)} mean?">${opts.map(choice).join("")}</div>
-      ${result ? `<div class="answer-bar"><p class="sr-only" role="status">${result.ok ? "Right." : `Wrong. It means ${esc(c.m)}.`} ${esc(c.e)}</p>
+      ${body}</div>
+      <div class="choices" role="group" aria-label="${flip ? `Which word means ${esc(c.m)}?` : `What does ${esc(c.w)} mean?`}">${opts.map(choice).join("")}</div>
+      ${result ? `<div class="answer-bar"><p class="sr-only" role="status">${status}</p>
         <button class="primary" data-act="next">Next</button></div>` : ""}`;
-    view._opts = opts;
+    view._opts = opts; view._flip = flip;
   }
 
   // The green choice is the only place the right meaning shows: on a short screen, scroll it out from behind the Next bar.
@@ -216,11 +236,12 @@
 
   function pick(i) {
     const t = today(), w = Engine.current(S, t); if (!w || result) return;
-    const c = byW[w], opts = view._opts, r = Engine.answer(S, c, opts[i], t, "app");
+    const c = byW[w], opts = view._opts, flip = !!view._flip, r = Engine.answer(S, c, opts[i], t, "app", flip);
     if (!r) return;
-    result = { w, pick: opts[i], ok: r.ok, choices: opts };
+    result = { w, pick: opts[i], ok: r.ok, choices: opts, flip };
     if (navigator.vibrate) navigator.vibrate(r.ok ? 10 : [20, 40, 20]);
     save(); renderToday(); revealRight();
+    if (S.settings.auto) playCard(c); // still inside the tap, so iPhone allows the sound
   }
 
   // ---------- Word bank ----------
@@ -324,11 +345,13 @@
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);
     if (act === "speak-sheet") playCard(byW[el.dataset.word]);
-    if (act === "next") { stopAudio(); result = null; renderToday(); scrollTo(0, 0); }
+    if (act === "next") { stopAudio(); result = null; celebrate = true; renderToday(); celebrate = false; scrollTo(0, 0); }
+    if (act === "auto") { S.settings.auto = !S.settings.auto; save(); if (!S.settings.auto) stopAudio();
+      el.setAttribute("aria-pressed", S.settings.auto); el.innerHTML = S.settings.auto ? SPEAKER : MUTED; }
     if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
     if (act === "close") { stopAudio(); sheet.close(); }
-    if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); renderBank(); }
-    if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); renderBank(); }
+    if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); render(); }
+    if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); render(); }
     if (act === "reset-all" && confirm("Reset all progress? Your streak, word bank and stats are erased.")) { S = Engine.fresh(); result = null; save(); if ("clearAppBadge" in navigator) navigator.clearAppBadge().catch(() => {}); render(); }
     if (act === "badge") { try { await Notification.requestPermission(); } catch {} updateBadge(); renderSettings(); }
   });

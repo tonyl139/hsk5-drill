@@ -11,8 +11,9 @@ Decision: build it as an **offline web app on GitHub Pages** (no Mac needed). Th
 | Spec (`HSK5-spec.md`) | In repo. Web version: localStorage in place of SwiftData, Web Speech in place of AVSpeechSynthesizer, no widget |
 | Word list (1,059 words) | `content/hsk5_words.min.json` |
 | Cards | **500 of 1,059** written (`content/cards_001.json` to `cards_005.json`, 100 each), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
-| Engine (`engine.js`) + 12 unit tests | Done: `node --test test/engine.test.js` |
+| Engine (`engine.js`) + 15 unit tests | Done: `node --test test/engine.test.js` |
 | Today, Word bank, Stats, Settings | Done, tested on iPhone 14 Pro and iPhone SE sizes (Playwright) |
+| Today screen (v16, from a grill-me session) | Audio plays by itself after each answer (speaker icon at the top mutes it); half of review cards flip to meaning -> pick the Chinese word (hanzi + pinyin buttons; never new words or retries); end of day: streak celebration, "X of Y right first try", missed words. Pinyin stays visible; a missed word keeps coming back until right; Next is always a tap |
 | Offline (service worker), icon badge | Done; badge needs a real iPhone to check |
 | Remaining 559 cards | To do, in batches of 100 |
 

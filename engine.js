@@ -62,17 +62,40 @@ const Engine = (() => {
     return shuffle(pool.slice(0, Math.max(2, n)), card.w + ":" + tries);
   }
 
-  function answer(s, card, pick, today, source = "app") {
+  // Half of review cards flip: show the meaning, pick the Chinese word. Never new words, never a "once more"
+  // retry. Fixed for the word and day, so a redraw or reopening the app keeps the same direction.
+  function flipped(s, card, today) {
+    const p = s.progress[card.w], d = s.days[today];
+    if (!p || p.first == null || d?.missed.includes(card.w)) return false;
+    let h = 2166136261;
+    for (const ch of card.w + "|" + today) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return ((h >>> 0) % 2) === 1;
+  }
+
+  // Glosses of a meaning, for keeping a choice whose meaning overlaps out of a flipped card.
+  const glosses = m => m.toLowerCase().split(/[;,]/).map(g => g.replace(/\(.*?\)/g, "").replace(/^\s*(to|a|an|the) /, "").trim()).filter(Boolean);
+
+  // Choices for a flipped card: the word plus other words of the same length (so length gives nothing away),
+  // never one that contains it, sits inside it, or shares a gloss with it.
+  function wordChoices(s, cards, card, n = s.settings.choices) {
+    const mine = new Set(glosses(card.m)), len = [...card.w].length, tries = s.attempts.filter(a => a.w === card.w).length;
+    const ok = c => c.w !== card.w && !c.w.includes(card.w) && !card.w.includes(c.w) && !glosses(c.m).some(g => mine.has(g));
+    const pool = cards.filter(ok), same = pool.filter(c => [...c.w].length === len);
+    const others = shuffle(same.length >= n - 1 ? same : pool, card.w + ":w:" + tries).slice(0, Math.max(1, n - 1)).map(c => c.w);
+    return shuffle([card.w, ...others], card.w + ":" + tries);
+  }
+
+  function answer(s, card, pick, today, source = "app", flip = false) {
     const d = s.days[today];
     if (!d || d.queue[0] !== card.w) return null;
-    const ok = pick === card.m;
-    s.attempts.push({ w: card.w, day: today, pick, ok, t: Date.now(), src: source });
+    const ok = pick === (flip ? card.w : card.m);
+    s.attempts.push({ w: card.w, day: today, pick, ok, t: Date.now(), src: source, ...(flip ? { flip: 1 } : {}) });
     if (s.attempts.length > MAX_ATTEMPTS) s.attempts.splice(0, s.attempts.length - MAX_ATTEMPTS);
     const p = s.progress[card.w] ?? { box: 0, due: today, first: null, right: 0, wrong: 0, picks: [] };
     d.queue.shift();
     if (!ok) {
       p.wrong++;
-      p.picks = [...p.picks, pick].slice(-3);
+      if (!flip) p.picks = [...p.picks, pick].slice(-3); // wrong meanings only: they become distractors
       if (!d.missed.includes(card.w)) d.missed.push(card.w);
       d.queue.push(card.w); // comes back until answered right
     } else {
@@ -84,7 +107,7 @@ const Engine = (() => {
       if (!d.queue.length) d.completed = true;
     }
     s.progress[card.w] = p; // one row per word ever answered
-    return { ok, right: card.m, pick };
+    return { ok, right: flip ? card.w : card.m, pick };
   }
 
   const completed = (s, day) => !!s.days[day]?.completed;
@@ -96,6 +119,6 @@ const Engine = (() => {
     return n;
   }
 
-  return { GAPS, learnt, dayOf, fresh, ensureDay, more, current, choices, answer, completed, streak, shuffle };
+  return { GAPS, learnt, dayOf, fresh, ensureDay, more, current, choices, flipped, wordChoices, answer, completed, streak, shuffle };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
