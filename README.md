@@ -10,11 +10,11 @@ Decision: build it as an **offline web app on GitHub Pages** (no Mac needed). Th
 |---|---|
 | Spec (`HSK5-spec.md`) | In repo. Web version: localStorage in place of SwiftData, Web Speech in place of AVSpeechSynthesizer, no widget |
 | Word list (1,059 words) | `content/hsk5_words.min.json` |
-| Cards | **100 of 1,059** written (`content/cards_001.json`), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
+| Cards | **200 of 1,059** written (`content/cards_001.json`, `cards_002.json`), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
 | Engine (`engine.js`) + 12 unit tests | Done: `node --test test/engine.test.js` |
 | Today, Word bank, Stats, Settings | Done, tested on iPhone 14 Pro and iPhone SE sizes (Playwright) |
 | Offline (service worker), icon badge | Done; badge needs a real iPhone to check |
-| Remaining 959 cards | To do, in batches of about 100 |
+| Remaining 859 cards | To do, in batches of about 100 |
 
 Add cards: write `content/cards_NNN.json` rows `[word, pinyin, meaning, sentence, sentence pinyin, translation, [2 wrong meanings]]`, run `python3 content/build_cards.py`, bump `VERSION` in `sw.js`.
 
