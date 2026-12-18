@@ -64,8 +64,9 @@
   const buffers = new Map();
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  function audioUnlock(type = "playback") { // must run inside the tap
-    try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
+  // Always "playback": switching to "ambient" for the chime and back is the likely reason the next card did not auto-play on iPhone (v19).
+  function audioUnlock() { // must run inside the tap
+    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!actx) {
       actx = new AC();
@@ -92,7 +93,7 @@
     token++;
     if (source) { try { source.stop(); } catch {} source = null; }
     fallback.pause();
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); // a needless cancel can swallow the next speak on iPhone
   }
 
   // Says the word and resolves only once the iPhone has really finished it. iPhone's own events are unreliable
@@ -158,13 +159,14 @@
       fallback.play().catch(() => speak(c.x));
     }
   }
-  // Right answer: a short rising two-note chime, made here (no file). "ambient" mixes with your music and
-  // follows the silent switch, like a game sound; the word and sentence switch back to "playback".
-  function chime() {
-    audioUnlock("ambient"); if (!actx) return;
+  // Answer cues: two quick notes, made here (no file). Equal temperament, A4 = 440 Hz.
+  // Right: G5 up to D6 (a perfect fifth). Wrong: G5 down to C#5 (a tritone), same octave.
+  const NOTE = { "C#5": 554.37, G5: 783.99, D6: 1174.66 };
+  function cue(first, second) {
+    audioUnlock(); if (!actx) return;
     const t0 = actx.currentTime + 0.02, master = actx.createGain();
     master.gain.value = 0.32; master.connect(actx.destination);
-    [[783.99, 0], [1174.66, 0.09]].forEach(([f, at]) => { // G5 then D6
+    [[NOTE[first], 0], [NOTE[second], 0.09]].forEach(([f, at]) => {
       for (const [mult, vol] of [[1, 1], [2, 0.18]]) { // note plus a soft octave for sparkle
         const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
         o.type = "sine"; o.frequency.value = f * mult;
@@ -173,10 +175,11 @@
       }
     });
   }
+  const chime = () => cue("G5", "D6"), buzz = () => cue("G5", "C#5");
 
   // Day finished: a bright rising arpeggio, then a held major chord (about 1.6 s), made here like the chime.
   function fanfare() {
-    audioUnlock("ambient"); if (!actx) return;
+    audioUnlock(); if (!actx) return;
     const t0 = actx.currentTime + 0.03, master = actx.createGain();
     master.gain.value = 0.3; master.connect(actx.destination); // peak about 0.43: a little above the chime
     const note = (f, at, len, vol, type = "triangle") => {
@@ -349,7 +352,7 @@
     result = { w, pick: opts[i], ok: r.ok, choices: opts, flip };
     if (navigator.vibrate) navigator.vibrate(r.ok ? 10 : [20, 40, 20]);
     save(); renderToday(); revealRight();
-    if (S.settings.auto && r.ok) chime(); // right answers only, still inside the tap so iPhone allows it; wrong is silent
+    if (S.settings.auto) (r.ok ? chime : buzz)(); // still inside the Check tap, so iPhone allows it
   }
 
   // ---------- Word bank ----------
