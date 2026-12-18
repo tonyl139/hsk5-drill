@@ -177,34 +177,14 @@
   }
   const chime = () => cue("G5", "D6"), buzz = () => cue("G5", "C#5");
 
-  // Day finished: a bright rising arpeggio, then a held major chord, made here like the cues. It is scheduled to land on
-  // the celebration's big moment (delay, in seconds). A milestone gets a two-octave run and a fuller chord.
-  function fanfare(delay = 0, big = false) {
-    audioUnlock(); if (!actx) return;
-    const t0 = actx.currentTime + 0.03 + delay, master = actx.createGain();
-    master.gain.value = big ? 0.3 : 0.36; master.connect(actx.destination);
-    const note = (f, at, len, vol, type = "triangle") => {
-      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05);
-    };
-    const C = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
-    const run = big ? [261.63, 329.63, 392, ...C, 1318.51, 1567.98] : C; // from C4 up to G6
-    run.forEach((f, i) => note(f, i * (big ? 0.07 : 0.09), 0.3, 0.9));
-    const at = run.length * (big ? 0.07 : 0.09) + 0.06, chord = big ? [261.63, 392, ...C] : C;
-    chord.forEach(f => note(f, at, big ? 2.2 : 1.2, big ? 0.38 : 0.45));
-    [1567.98, 2093, ...(big ? [2637.02, 3135.96] : [])].forEach((f, i) => note(f, at + 0.08 + i * 0.08, 0.5, 0.25, "sine")); // sparkle on top
-  }
-
   // Full-screen reward when the day's set is done. The scene comes from the streak (Engine.celebration); drawing is in
   // celebrate.js. Once per day: finishing "5 more words" later does not play it again.
   function showCelebration(streak, firstTry, total, preview = false, forceDaily = false) {
     const t = today();
     if (!preview) { if (S.cheered === t) return; S.cheered = t; save(); }
     const c = forceDaily ? { kind: "daily", streak, spirit: (streak - 1) % 7 } : Engine.celebration(streak); // preview 1-7: always that spirit
-    const r = Celebrate.show({ ...c, firstTry, total, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches });
-    if (S.settings.auto) fanfare(r.hit, c.kind === "milestone"); // still inside the tap
+    if (S.settings.auto) audioUnlock(); // still inside the tap, so iPhone lets the scene's sounds play
+    Celebrate.show({ ...c, firstTry, total, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches, audio: S.settings.auto ? actx : null });
   }
   const closeCelebration = () => Celebrate.close();
 
