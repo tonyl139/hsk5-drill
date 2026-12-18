@@ -52,28 +52,97 @@
     }
   }
 
-  // Recorded natural voice (Kokoro "Yunxi"): word, then sentence, from audio/. Falls back to the phone's voice.
-  const player = new Audio(); player.preload = "auto";
-  const RATE = { 0.6: 0.75, 0.85: 1, 1: 1.15 };
-  const GAP_MS = 2000; // pause between the word and its sentence
-  // The word: the iPhone's own voice (a recorded word alone had the wrong tone). The sentence: the recording.
+  // Recorded natural voice (Kokoro "Yunxi") for the sentence; the iPhone's own voice for the word
+  // (a recorded word alone had the wrong tone). Order, always: the word finishes, a 2 s gap, then the sentence.
+  // The sentence plays through Web Audio (unlocked inside the tap, with a volume boost), never while the
+  // iPhone is still talking: iPhone turns other sound down while it speaks.
+  const GAP_MS = 2000;
+  const RATE = { 0.6: 0.9, 0.85: 1, 1: 1.08 }; // Web Audio speed also shifts pitch, so keep the change mild
+  let actx = null, out = null, source = null, token = 0;
+  const buffers = new Map();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  function audioUnlock() { // must run inside the tap
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!actx) {
+      actx = new AC();
+      const gain = actx.createGain(); gain.gain.value = 1.4;
+      const limit = actx.createDynamicsCompressor(); // stops the boost from clipping
+      limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
+      gain.connect(limit); limit.connect(actx.destination); out = gain;
+    }
+    if (actx.state !== "running") actx.resume().catch(() => {});
+    const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start();
+  }
+  function loadSentence(file) {
+    if (!buffers.has(file)) {
+      const p = fetch("audio/" + file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(b => new Promise((res, rej) => actx.decodeAudioData(b, res, rej)));
+      p.catch(() => buffers.delete(file));
+      buffers.set(file, p);
+      if (buffers.size > 30) buffers.delete(buffers.keys().next().value);
+    }
+    return buffers.get(file);
+  }
+  function stopAudio() {
+    token++;
+    if (source) { try { source.stop(); } catch {} source = null; }
+    fallback.pause();
+    const busy = "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    return busy;
+  }
+
+  // Resolves only once the iPhone has really stopped speaking: its end event alone fires early or not at all,
+  // so also watch speechSynthesis.speaking, and give up after 8 s.
+  async function sayWord(text, my, busy) {
+    if (!("speechSynthesis" in window)) return;
+    if (busy) await wait(150); // speaking straight after cancel() can be dropped on iPhone
+    await voicesReady();
+    if (my !== token) return;
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice();
+    u.rate = Math.min(S.settings.rate, 0.85); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-CN";
+    let started = false, endedAt = 0, quiet = 0;
+    u.onstart = () => { started = true; };
+    u.onend = u.onerror = () => { endedAt = endedAt || Date.now(); };
+    const t0 = Date.now(), minMs = 300 * [...text].length / u.rate;
+    speechSynthesis.speak(u);
+    while (my === token) {
+      await wait(100);
+      const now = Date.now(), t = now - t0;
+      quiet = speechSynthesis.speaking || speechSynthesis.pending ? 0 : quiet + 1;
+      if (t < minMs) continue;
+      if (quiet >= 3 && (started || endedAt || t > 1500)) return; // silent for 300 ms
+      if (endedAt && now - endedAt > 1500) return; // ended, but the speaking flag is stuck
+      if (t > 8000) return;
+    }
+  }
+
+  const fallback = new Audio();
+  async function playSentence(c, my, loaded) {
+    try {
+      if (!actx) throw new Error("no Web Audio");
+      if (actx.state !== "running") await Promise.race([actx.resume(), wait(1000)]);
+      const buf = await loaded;
+      if (my !== token) return;
+      if (actx.state !== "running") throw new Error(actx.state);
+      const s = actx.createBufferSource(); s.buffer = buf; s.playbackRate.value = RATE[S.settings.rate] ?? 1;
+      s.connect(out); s.onended = () => { if (source === s) source = null; };
+      source = s; s.start();
+    } catch {
+      if (my !== token) return;
+      fallback.src = "audio/" + c.a;
+      fallback.play().catch(() => speak(c.x));
+    }
+  }
+
   function playCard(c) {
+    const busy = stopAudio(), my = token;
     if (S.settings.voice !== "rec" || !c.a) return speak(c.w, c.x);
-    player.pause();
-    player.src = "audio/" + c.a; player.playbackRate = RATE[S.settings.rate] ?? 1;
-    // Unlock the player inside the tap, so it may start later when the word has been said.
-    player.muted = true;
-    const ready = player.play().then(() => { player.pause(); player.currentTime = 0; player.muted = false; }).catch(() => { player.muted = false; });
-    const sentence = () => ready.then(() => player.play()).catch(() => speak(c.x));
-    if (!("speechSynthesis" in window)) return sentence();
-    speechSynthesis.cancel();
-    voicesReady().then(() => {
-      const u = new SpeechSynthesisUtterance(c.w), v = pickVoice();
-      u.rate = Math.min(S.settings.rate, 0.85); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-CN";
-      let done = false; const go = () => { if (!done) { done = true; setTimeout(sentence, GAP_MS); } };
-      u.onend = go; u.onerror = go; setTimeout(go, 4000); // in case the iPhone never reports the end
-      speechSynthesis.speak(u);
-    });
+    audioUnlock();
+    const loaded = actx ? loadSentence(c.a) : null; loaded?.catch(() => {});
+    sayWord(c.w, my, busy).then(() => wait(GAP_MS)).then(() => { if (my === token) playSentence(c, my, loaded); });
   }
 
   const marked = c => esc(c.x).replace(esc(c.w), `<mark>${esc(c.w)}</mark>`);
@@ -216,7 +285,7 @@
 
   document.addEventListener("click", async e => {
     const el = e.target.closest("button"); if (!el) return;
-    if (el.dataset.tab) { tab = el.dataset.tab; result = null; render(); scrollTo(0, 0); return; }
+    if (el.dataset.tab) { stopAudio(); tab = el.dataset.tab; result = null; render(); scrollTo(0, 0); return; }
     if (el.dataset.pick != null) return pick(+el.dataset.pick);
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
@@ -225,9 +294,9 @@
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);
     if (act === "speak-sheet") playCard(byW[el.dataset.word]);
-    if (act === "next") { result = null; renderToday(); }
+    if (act === "next") { stopAudio(); result = null; renderToday(); }
     if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
-    if (act === "close") sheet.close();
+    if (act === "close") { stopAudio(); sheet.close(); }
     if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); renderBank(); }
     if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); renderBank(); }
     if (act === "reset-all" && confirm("Reset all progress? Your streak, word bank and stats are erased.")) { S = Engine.fresh(); result = null; save(); if ("clearAppBadge" in navigator) navigator.clearAppBadge().catch(() => {}); render(); }

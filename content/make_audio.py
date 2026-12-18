@@ -16,7 +16,7 @@ import sherpa_onnx, soundfile as sf
 from pypinyin import pinyin, lazy_pinyin, Style
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPEAKER, VOICE_TAG = 50, "kokoro-yunxi-v2"  # v2: loudness-matched to the iPhone voice
+SPEAKER, VOICE_TAG = 50, "kokoro-yunxi-v3"  # v3: louder (about -10 LUFS), heavy compression + limiter
 OVERRIDES = {"待": "呆"}  # dāi: no clean homophone by pypinyin; Kokoro reads 呆 as dāi
 
 
@@ -25,10 +25,11 @@ def audio_name(text):
 
 
 def to_mp3(src, dst):
-    """Trim the lead-in silence and make it as loud as the iPhone voice: compress, then loudnorm to -14 LUFS, peak -1.5 dB."""
+    """Trim the lead-in silence and make it as loud as the iPhone voice: compress hard, loudnorm to -10 LUFS, limit peaks to -1 dB."""
     chain = ("silenceremove=start_periods=1:start_threshold=-50dB,"
-             "acompressor=threshold=-28dB:ratio=4:attack=5:release=80:makeup=6,"
-             "loudnorm=I=-14:TP=-1.5:LRA=7")
+             "acompressor=threshold=-30dB:ratio=6:attack=3:release=60:makeup=10,"
+             "loudnorm=I=-10:TP=-1:LRA=5,"
+             "alimiter=limit=0.89:attack=2:release=40")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af", chain, "-ar", "44100", "-ac", "1", "-b:a", "64k", dst], check=True)
 
 
