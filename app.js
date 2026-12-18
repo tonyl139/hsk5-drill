@@ -174,6 +174,70 @@
     });
   }
 
+  // Day finished: a bright rising arpeggio, then a held major chord (about 1.6 s), made here like the chime.
+  function fanfare() {
+    audioUnlock("ambient"); if (!actx) return;
+    const t0 = actx.currentTime + 0.03, master = actx.createGain();
+    master.gain.value = 0.3; master.connect(actx.destination); // peak about 0.43: a little above the chime
+    const note = (f, at, len, vol, type = "triangle") => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05);
+    };
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, i * 0.09, 0.3, 0.9)); // C5 E5 G5 C6
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => note(f, 0.42, 1.2, 0.45));           // held C major chord
+    [1567.98, 2093].forEach((f, i) => note(f, 0.5 + i * 0.08, 0.5, 0.25, "sine"));      // sparkle on top
+  }
+
+  // Full-screen reward when the day's set is done: flame, streak number ticking up, confetti, fanfare.
+  function showCelebration(streak, firstTry, total) {
+    if (S.settings.auto) fanfare(); // still inside the Next tap
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, prev = Math.max(0, streak - 1);
+    const el = document.createElement("div");
+    el.className = "cheer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${plural(streak, "day")} streak`);
+    el.innerHTML = `<canvas aria-hidden="true"></canvas>
+      <div class="cheer-body">
+        <div class="cheer-flame">${FLAME}</div>
+        <div class="cheer-num" aria-hidden="true"><span class="old">${prev}</span><span class="new">${streak}</span></div>
+        <p class="cheer-label">${streak === 1 ? "day streak" : "day streak"}</p>
+        <p class="cheer-title">${streak === 1 ? "Streak started!" : "Streak extended!"}</p>
+        <p class="cheer-score">${firstTry} of ${total} right first try</p>
+      </div>
+      <button class="cheer-go" data-act="cheer-close">Continue</button>`;
+    document.body.append(el);
+    requestAnimationFrame(() => el.classList.add("on"));
+    if (!reduce) confetti(el.querySelector("canvas"));
+    el.querySelector(".cheer-go").focus({ preventScroll: true });
+  }
+  function closeCelebration() {
+    const el = $(".cheer"); if (!el) return;
+    el.classList.remove("on"); el.classList.add("off");
+    setTimeout(() => el.remove(), 300);
+  }
+  function confetti(cv) {
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight, ctx = cv.getContext("2d");
+    cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+    const colours = ["#FFD23F", "#FFFFFF", "#4CD964", "#5AC8FA", "#FF9F0A", "#FF2D55"];
+    const bits = Array.from({ length: 140 }, (_, i) => { const left = i % 2 === 0;
+      return { x: left ? -10 : W + 10, y: H * (0.55 + Math.random() * 0.25), vx: (left ? 1 : -1) * (4 + Math.random() * 7), vy: -(9 + Math.random() * 9),
+        r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: colours[i % colours.length], delay: Math.random() * 12 }; });
+    let frame = 0;
+    const tick = () => {
+      if (!cv.isConnected) return;
+      ctx.clearRect(0, 0, W, H); let alive = 0;
+      for (const b of bits) {
+        if (frame < b.delay) { alive++; continue; }
+        b.vy += 0.32; b.vx *= 0.985; b.vy *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        if (b.y < H + 20) alive++;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.scale(1, Math.abs(Math.cos(b.r * 2)) * 0.8 + 0.2);
+        ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+      }
+      frame++; if (alive && frame < 400) requestAnimationFrame(tick); else ctx.clearRect(0, 0, W, H);
+    };
+    requestAnimationFrame(tick);
+  }
+
   // If iPhone pauses Web Audio mid-sentence, pick it back up.
   const keepRunning = () => { if (source && actx.state !== "running") actx.resume().catch(() => {}); };
 
@@ -194,12 +258,12 @@
     const size = d.done.length + new Set(d.queue).size, at = d.done.length;
     const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak">${FLAME}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
       <div class="top-right"><div class="count">${size ? `${at} / ${size}` : ""}</div>
-        <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Sound when you get it right">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
+        <button class="auto" data-act="auto" aria-pressed="${!!S.settings.auto}" aria-label="Sound on">${S.settings.auto ? SPEAKER : MUTED}</button></div></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
     const w = result ? result.w : Engine.current(S, t);
     if (!w) {
       view.classList.remove("has-bar");
-      const left = cards.filter(c => !S.progress[c.w]).length, party = celebrate && size; celebrate = false;
+      const left = cards.filter(c => !S.progress[c.w]).length, party = false, cheer = celebrate && size; celebrate = false;
       const firstTry = d.done.filter(x => !d.missed.includes(x)).length;
       const missed = d.missed.filter(x => byW[x] && S.progress[x]);
       const more = left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`;
@@ -214,6 +278,7 @@
           <p class="note">Tap a word to hear it again.</p>` : `<p class="note" style="text-align:center">No misses today.</p>`}`
         : `<div class="card done enter"><div class="big">${FLAME}${streak}</div>
           <p class="headline">Nothing due today</p><p class="muted small" style="margin:0">No reviews or new words left.</p>${more}</div>`);
+      if (cheer) showCelebration(streak, d.done.filter(x => !d.missed.includes(x)).length, d.done.length);
       return;
     }
     const c = byW[w], p = S.progress[w], isNewWord = !p || p.first == null;
@@ -268,6 +333,13 @@
     sel = i;
     document.querySelectorAll(".choice").forEach((b, k) => { const on = k === i; b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); b.querySelector(".mark").textContent = on ? "●" : ""; });
     $("[data-act=check]")?.removeAttribute("disabled");
+  }
+
+  // A new card says its word, then the sentence, by itself (inside the Next tap, so iPhone allows it).
+  // Not on flipped cards: hearing the word would give the answer away. The speaker button replays.
+  function autoPlay() {
+    if (!S.settings.auto || tab !== "today" || result || view._flip) return;
+    const w = $(".card[data-w]")?.dataset.w; if (w && byW[w] && $(".word-row")) playCard(byW[w]);
   }
 
   function pick(i) {
@@ -382,10 +454,11 @@
     if (act === "speak") playCard(byW[$(".card").dataset.w]);
     if (act === "speak-sheet") playCard(byW[el.dataset.word]);
     if (act === "check" && sel != null) { const i = sel; sel = null; pick(i); }
-    if (act === "next") { stopAudio(); result = null; sel = null; celebrate = true; renderToday(); celebrate = false; scrollTo(0, 0); }
+    if (act === "next") { stopAudio(); result = null; sel = null; celebrate = true; renderToday(); celebrate = false; scrollTo(0, 0); autoPlay(); }
+    if (act === "cheer-close") closeCelebration();
     if (act === "auto") { S.settings.auto = !S.settings.auto; save(); if (!S.settings.auto) stopAudio();
       el.setAttribute("aria-pressed", S.settings.auto); el.innerHTML = S.settings.auto ? SPEAKER : MUTED; }
-    if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
+    if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); scrollTo(0, 0); autoPlay(); }
     if (act === "close") { stopAudio(); sheet.close(); }
     if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); render(); }
     if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); render(); }

@@ -191,3 +191,33 @@ main.has-bar { padding-bottom: calc(var(--tabs-h) + 96px); }
   main { padding-top: calc(env(safe-area-inset-top) + 6px); } main.has-bar { padding-bottom: calc(var(--tabs-h) + 80px); }
 }
 @media (max-width: 400px) { .set:has(.seg) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px; } .set .seg { min-width: 0; } }
+
+/* Day done: full-screen reward */
+.cheer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px); color: #fff; text-align: center;
+  background: radial-gradient(120% 80% at 50% 35%, #FF9A3D 0%, #F2541B 55%, #C7340E 100%); opacity: 0; transition: opacity .25s ease-out; }
+.cheer.on { opacity: 1; } .cheer.off { opacity: 0; transition-duration: .2s; }
+.cheer canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cheer-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.cheer-flame svg { width: 128px; height: 128px; display: block; filter: drop-shadow(0 8px 24px #7a1d0080); }
+.cheer-flame svg path:first-child { fill: #FFD23F; } .cheer-flame svg path:last-child { fill: #fff; }
+.cheer.on .cheer-flame { animation: cheer-pop .8s var(--spring) both, cheer-glow 1.6s .8s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+.cheer-num { position: relative; height: 104px; overflow: hidden; font-size: 96px; line-height: 104px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2ch; margin-top: 4px; }
+.cheer-num span { display: block; }
+.cheer-num .new { position: absolute; inset: 0; }
+.cheer.on .cheer-num .old { animation: num-out .45s .7s cubic-bezier(.4,0,.2,1) both; }
+.cheer.on .cheer-num .new { animation: num-in .6s .75s cubic-bezier(.34,1.56,.64,1) both; }
+.cheer-label { font-size: 20px; font-weight: 600; margin: 0; opacity: .9; }
+.cheer-title { font-size: 30px; font-weight: 800; margin: 28px 0 6px; letter-spacing: -.01em; }
+.cheer-score { font-size: 18px; margin: 0; opacity: .92; font-variant-numeric: tabular-nums; }
+.cheer.on .cheer-label, .cheer.on .cheer-title, .cheer.on .cheer-score { animation: enter .5s var(--spring) both; }
+.cheer.on .cheer-title { animation-delay: 1s; } .cheer.on .cheer-score { animation-delay: 1.15s; } .cheer.on .cheer-label { animation-delay: .9s; }
+.cheer-go { position: relative; width: 100%; max-width: 520px; min-height: 56px; border-radius: 16px; background: #fff; color: #C7340E; font-weight: 700; font-size: 18px;
+  transition: transform .12s; }
+.cheer.on .cheer-go { animation: enter .5s 1.3s var(--spring) both; }
+.cheer-go:active { transform: scale(.97); }
+@keyframes cheer-pop { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 60% { transform: scale(1.18) rotate(3deg); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes cheer-glow { to { transform: scale(1.05); } }
+@keyframes num-out { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes num-in { from { transform: translateY(100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cheer.on *, .cheer.on .cheer-flame { animation: none !important; } .cheer-num .old { display: none; } }
