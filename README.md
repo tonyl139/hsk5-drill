@@ -2,15 +2,21 @@
 
 Native iPhone app + Home Screen widget that drill the HSK 5 word list (HSK 3.0, simplified) with pinyin, example sentences and multiple choice. Full spec: [HSK5-spec.md](HSK5-spec.md).
 
-## Status
+## Status (18 Dec 2026)
+
+Decision: build it as an **offline web app on GitHub Pages** (no Mac needed). The widget is dropped; the streak shows as a **badge number on the app icon** instead (iOS 16.4+, Home Screen app, after allowing notifications; it updates when the app opens).
 
 | Step | State |
 |---|---|
-| Spec | In repo |
+| Spec (`HSK5-spec.md`) | In repo. Web version: localStorage in place of SwiftData, Web Speech in place of AVSpeechSynthesizer, no widget |
 | Word list (1,059 words) | `content/hsk5_words.min.json` |
-| Generate `hsk5_cards.json` (sentences, distractors) | Not started |
-| Xcode project, DrillEngine, tests | Not started: needs a Mac with Xcode |
-| Today tab, widgets, other tabs | Not started |
+| Cards | **100 of 1,059** written (`content/cards_001.json`), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
+| Engine (`engine.js`) + 12 unit tests | Done: `node --test test/engine.test.js` |
+| Today, Word bank, Stats, Settings | Done, tested on iPhone 14 Pro and iPhone SE sizes (Playwright) |
+| Offline (service worker), icon badge | Done; badge needs a real iPhone to check |
+| Remaining 959 cards | To do, in batches of about 100 |
+
+Add cards: write `content/cards_NNN.json` rows `[word, pinyin, meaning, sentence, sentence pinyin, translation, [2 wrong meanings]]`, run `python3 content/build_cards.py`, bump `VERSION` in `sw.js`.
 
 ## Spec review (18 Dec 2026)
 

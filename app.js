@@ -1,0 +1,200 @@
+/* HSK 5 Drill: screens. Rules live in engine.js; progress is kept in this phone's browser (localStorage). */
+(() => {
+  const KEY = "hsk5drill.v1";
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const view = $("#view"), sheet = $("#sheet");
+  const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--flame)" d="M12 1.8c1.2 3.8 6.3 6.4 6.3 12A6.3 6.3 0 0 1 12 20a6.3 6.3 0 0 1-6.3-6c0-2.6 1.3-4.4 2.8-5.9.3 2 1.3 3.2 2.5 3.7C10.7 8.4 10.8 5 12 1.8Z"/><path fill="#FFD23F" d="M12 11.2c.6 1.8 3 3 3 5.3a3 3 0 0 1-6 0c0-1.2.6-2 1.3-2.7.2.9.6 1.4 1.1 1.7-.1-1.7.1-3 .6-4.3Z"/></svg>`;
+  const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+
+  let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, filter = "all", query = "";
+  let S = load();
+
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return { ...Engine.fresh(), ...s, settings: { ...Engine.fresh().settings, ...s.settings } }; } catch {}
+    return Engine.fresh();
+  }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} updateBadge(); };
+  const today = () => Engine.dayOf(new Date());
+
+  // Streak on the app icon (iOS 16.4+, Home Screen app, after notifications are allowed).
+  function updateBadge() {
+    if (!("setAppBadge" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
+    const n = Engine.streak(S, today());
+    (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  }
+
+  // Audio: the phone's own Chinese voice, word then sentence.
+  function speak(...parts) {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const voice = speechSynthesis.getVoices().find(v => /zh[-_]CN/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^zh/i.test(v.lang));
+    for (const text of parts) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN"; u.rate = S.settings.rate; if (voice) u.voice = voice;
+      speechSynthesis.speak(u);
+    }
+  }
+
+  const marked = c => esc(c.x).replace(esc(c.w), `<mark>${esc(c.w)}</mark>`);
+  const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+  // ---------- Today ----------
+  function renderToday() {
+    const t = today(), d = Engine.ensureDay(S, cards, t), streak = Engine.streak(S, t);
+    const size = d.done.length + new Set(d.queue).size, at = d.done.length;
+    const head = `<div class="top"><div class="streak" aria-label="${plural(streak, "day")} streak">${FLAME}<span>${streak}</span><span class="small muted" style="font-weight:400">${streak === 1 ? "day" : "days"}</span></div>
+      <div class="count">${size ? `${at} of ${size} today` : ""}</div></div>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
+    const w = result ? result.w : Engine.current(S, t);
+    if (!w) {
+      const left = cards.filter(c => !S.progress[c.w]).length;
+      view.innerHTML = head + `<div class="card done enter"><div class="big">${FLAME}${streak}</div>
+        <p style="font-size:20px;font-weight:600;margin:8px 0 4px">${size ? "Done for today" : "Nothing due today"}</p>
+        <p class="muted small" style="margin:0">${size ? `${plural(at, "word")} answered right. Your streak is safe.` : "No reviews or new words left."}</p>
+        ${left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`}</div>`;
+      return;
+    }
+    const c = byW[w], p = S.progress[w], isNewWord = !p || p.first == null;
+    const tag = result ? "" : d.missed.includes(w) ? "Once more" : isNewWord ? "New word" : "Review";
+    const opts = result ? result.choices : Engine.choices(S, c, S.settings.choices);
+    const choice = (m, i) => {
+      let cls = "choice", mark = "";
+      if (result) { if (m === c.m) { cls += " right"; mark = "✓"; } else if (m === result.pick) { cls += " wrong"; mark = "✕"; } else cls += " dim"; }
+      return `<button class="${cls}" data-pick="${i}" ${result ? "disabled" : ""}><span>${esc(m)}</span><span class="mark" aria-hidden="true">${mark}</span></button>`;
+    };
+    view.classList.toggle("has-bar", !!result);
+    view.innerHTML = head + `<div class="card${result ? "" : " enter"}" data-w="${esc(w)}">
+      <div class="tag">${tag || "&nbsp;"}</div>
+      <div class="word-row"><div><div class="hanzi zh">${esc(c.w)}</div><div class="pinyin">${esc(c.p)}</div></div>
+        <button class="speak" data-act="speak" aria-label="Play audio">${SPEAKER}</button></div>
+      <div class="sentence"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div>${result ? `<div class="en">${esc(c.e)}</div>` : ""}</div></div>
+      <div class="choices" role="group" aria-label="What does ${esc(c.w)} mean?">${opts.map(choice).join("")}</div>
+      ${result ? `<div class="answer-bar"><div class="verdict ${result.ok ? "ok" : "no"}" role="status"><b>${result.ok ? "Right" : "Not quite"}</b>${result.ok ? esc(c.m) : `It means “${esc(c.m)}”. You picked “${esc(result.pick)}”. It comes back later today.`}</div>
+        <button class="primary" data-act="next">Next</button></div>` : ""}`;
+    view._opts = opts;
+  }
+
+  function pick(i) {
+    const t = today(), w = Engine.current(S, t); if (!w || result) return;
+    const c = byW[w], opts = view._opts, r = Engine.answer(S, c, opts[i], t, "app");
+    if (!r) return;
+    result = { w, pick: opts[i], ok: r.ok, choices: opts };
+    if (navigator.vibrate) navigator.vibrate(r.ok ? 10 : [20, 40, 20]);
+    save(); renderToday();
+  }
+
+  // ---------- Word bank ----------
+  function renderBank() {
+    const t = today();
+    let list = Engine.learnt(S).map(([w, p]) => ({ c: byW[w], p })).filter(x => x.c);
+    const q = query.trim().toLowerCase(), plainP = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s/g, "");
+    if (q) list = list.filter(({ c }) => c.w.includes(q) || plainP(c.p).includes(plainP(q)) || c.m.toLowerCase().includes(q));
+    if (filter === "due") list = list.filter(({ p }) => p.due <= t + 2);
+    if (filter === "tough") list = list.filter(({ p }) => p.wrong >= 2);
+    if (filter === "recent") list = list.filter(({ p }) => p.first >= t - 6);
+    list.sort((a, b) => filter === "due" ? a.p.due - b.p.due : (b.p.first - a.p.first) || (a.c.r - b.c.r));
+    const due = p => (p.off ? "Paused" : p.due <= t ? "Due today" : p.due === t + 1 ? "Tomorrow" : `In ${p.due - t} days`);
+    const segs = [["all", "All"], ["due", "Due soon"], ["tough", "Tough"], ["recent", "Recent"]];
+    view.innerHTML = `<h1>Word bank</h1>
+      <input class="search" type="search" placeholder="Search hanzi, pinyin or English" value="${esc(query)}" aria-label="Search words" autocomplete="off" autocapitalize="off">
+      <div class="seg" role="group" aria-label="Filter">${segs.map(([k, l]) => `<button data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+      <div id="rows">${list.length ? `<div class="list">${list.map(({ c, p }) => `<button class="row" data-word="${esc(c.w)}"><span class="zh">${esc(c.w)}</span>
+        <span class="mid"><div>${esc(c.p)}</div><div class="small muted">${esc(c.m)}</div></span><span class="right">Box ${p.box}<br>${due(p)}</span></button>`).join("")}</div>`
+        : `<div class="empty">${Engine.learnt(S).length ? "No words match." : "Words you get right on Today land here."}</div>`}</div>
+      <p class="note">${plural(Engine.learnt(S).length, "word")} learnt of ${fmt(total)}.</p>`;
+  }
+
+  function openWord(w) {
+    const c = byW[w], p = S.progress[w], t = today(); if (!c || !p) return;
+    const hist = S.attempts.filter(a => a.w === w).slice(-12);
+    sheet.innerHTML = `<div class="sheet-head"><button data-act="close">Done</button></div><div class="sheet-body">
+      <div class="word-row"><div><div class="hanzi zh">${esc(c.w)}</div><div class="pinyin">${esc(c.p)}</div></div><button class="speak" data-act="speak-sheet" data-word="${esc(w)}" aria-label="Play audio">${SPEAKER}</button></div>
+      <p style="font-size:20px;font-weight:600;margin:8px 0">${esc(c.m)}</p>
+      <div class="sentence" style="background:var(--card)"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div><div class="en">${esc(c.e)}</div></div>
+      <h2>History</h2><p class="small muted" style="margin:0 4px">Box ${p.box} · next review ${p.due <= t ? "today" : `in ${plural(p.due - t, "day")}`} · ${p.right} right, ${p.wrong} wrong</p>
+      <div class="hist">${hist.map(a => `<span class="${a.ok ? "ok" : "no"}">${a.ok ? "✓" : "✕ " + esc(a.pick)}</span>`).join("") || `<span>No answers yet</span>`}</div>
+      ${p.picks.length ? `<h2>Your wrong picks</h2><p class="small" style="margin:0 4px">${p.picks.map(esc).join(" · ")}</p>` : ""}
+      <button class="secondary" data-act="suspend" data-word="${esc(w)}" style="margin-top:24px">${p.off ? "Resume reviews" : "Pause reviews"}</button>
+      <button class="secondary" data-act="reset-word" data-word="${esc(w)}" style="color:var(--bad)">Reset this word</button></div>`;
+    sheet.showModal();
+  }
+
+  // ---------- Stats ----------
+  function renderStats() {
+    const t = today(), learnt = Engine.learnt(S), streak = Engine.streak(S, t);
+    let best = 0, run = 0; const days = Object.keys(S.days).map(Number).sort((a, b) => a - b);
+    for (let d = days[0] ?? t; d <= t; d++) { run = Engine.completed(S, d) ? run + 1 : 0; best = Math.max(best, run); }
+    const weekday = (new Date().getDay() + 6) % 7, end = t + (6 - weekday), start = end - 83;
+    const cal = Array.from({ length: 84 }, (_, i) => { const d = start + i; return `<i class="${d > t ? "future" : Engine.completed(S, d) ? "on" : ""}${d === t ? " today" : ""}" title=""></i>`; }).join("");
+    const weeks = Array.from({ length: 8 }, (_, i) => { const hi = t - (7 - i) * 7 + 6, lo = hi - 6, a = S.attempts.filter(x => x.day >= lo && x.day <= hi); return a.length ? Math.round(a.filter(x => x.ok).length / a.length * 100) : null; });
+    const boxes = Array.from({ length: 7 }, (_, i) => learnt.filter(([, p]) => p.box === i + 1).length), maxBox = Math.max(1, ...boxes);
+    view.innerHTML = `<h1>Stats</h1>
+      <div class="tiles"><div class="tile"><div class="muted small">Learnt</div><div class="n">${learnt.length}</div><div class="tiny muted">of ${fmt(total)} HSK 5 words</div></div>
+        <div class="tile"><div class="muted small">Streak</div><div class="n">${plural(streak, "day")}</div><div class="tiny muted">Best ${plural(best, "day")}</div></div></div>
+      <h2>Last 12 weeks</h2><div class="panel"><div class="cal" aria-label="Days completed in the last 12 weeks">${cal}</div><p class="tiny muted" style="margin:10px 0 0">Orange: every card answered right. Columns are weeks, Monday on top.</p></div>
+      <h2>Accuracy by week</h2><div class="panel"><div class="bars">${weeks.map((v, i) => `<div><span>${v == null ? "–" : v + "%"}</span><b class="${v == null ? "none" : ""}" style="height:${(v ?? 0) * 0.8}px"></b><span>${i === 7 ? "Now" : `-${7 - i}w`}</span></div>`).join("")}</div></div>
+      <h2>Words per box</h2><div class="panel"><div class="bars">${boxes.map((v, i) => `<div><span>${v}</span><b class="${v ? "" : "none"}" style="height:${(v / maxBox) * 80}px"></b><span>${Engine.GAPS[i]}d</span></div>`).join("")}</div><p class="tiny muted" style="margin:10px 0 0">Each box is reviewed after the days shown. Box 7 is nearly mastered.</p></div>`;
+  }
+
+  // ---------- Settings ----------
+  function renderSettings() {
+    const st = S.settings, seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-set="${key}" data-val="${v}" aria-pressed="${st[key] === v}">${l}</button>`).join("")}</div>`;
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const badgeOn = "Notification" in window && Notification.permission === "granted";
+    view.innerHTML = `<h1>Settings</h1>
+      <div class="list">
+        <div class="set"><span>New words a day</span>${seg("perDay", [[5, "5"], [10, "10"], [15, "15"], [20, "20"]])}</div>
+        <div class="set"><span>Reviews a day</span>${seg("reviewCap", [[5, "5"], [10, "10"], [20, "20"]])}</div>
+        <div class="set"><span>Choices</span>${seg("choices", [[2, "2"], [3, "3"]])}</div>
+        <div class="set"><span>Voice speed</span>${seg("rate", [[0.6, "Slow"], [0.85, "Normal"], [1, "Fast"]])}</div>
+      </div>
+      <p class="note">Changes to words a day start tomorrow.</p>
+      <h2>Streak on the app icon</h2>
+      <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
+        ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
+      <p class="note">iPhone asks to allow notifications: that is what lets the icon show a number. The app sends no notifications. The number updates when you open the app.</p>
+      <h2>Progress</h2>
+      <div class="list"><button class="danger" data-act="reset-all">Reset all progress</button></div>
+      <p class="note">Progress is saved on this phone only, in this app. Deleting the app from the Home Screen or clearing Safari data erases it.</p>
+      <h2>About</h2>
+      <p class="note">HSK 5 (HSK 3.0) words: <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> by Yanis Zafirópulos, MIT licence. Example sentences written with Claude. ${cards.length} of ${fmt(total)} words have cards so far.</p>`;
+  }
+
+  // ---------- Router and events ----------
+  function render() {
+    if (tab !== "today") result = null;
+    view.classList.remove("has-bar");
+    document.querySelectorAll(".tabs button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    ({ today: renderToday, bank: renderBank, stats: renderStats, settings: renderSettings })[tab]();
+  }
+
+  document.addEventListener("click", async e => {
+    const el = e.target.closest("button"); if (!el) return;
+    if (el.dataset.tab) { tab = el.dataset.tab; result = null; render(); scrollTo(0, 0); return; }
+    if (el.dataset.pick != null) return pick(+el.dataset.pick);
+    if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
+    if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
+    if (el.dataset.set) { const v = +el.dataset.val; S.settings[el.dataset.set] = v; save(); renderSettings(); return; }
+    const act = el.dataset.act, t = today();
+    if (act === "speak") { const c = byW[$(".card").dataset.w]; speak(c.w, c.x); }
+    if (act === "speak-sheet") { const c = byW[el.dataset.word]; speak(c.w, c.x); }
+    if (act === "next") { result = null; renderToday(); }
+    if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
+    if (act === "close") sheet.close();
+    if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); renderBank(); }
+    if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); renderBank(); }
+    if (act === "reset-all" && confirm("Reset all progress? Your streak, word bank and stats are erased.")) { S = Engine.fresh(); result = null; save(); if ("clearAppBadge" in navigator) navigator.clearAppBadge().catch(() => {}); render(); }
+    if (act === "badge") { try { await Notification.requestPermission(); } catch {} updateBadge(); renderSettings(); }
+  });
+  document.addEventListener("input", e => { if (e.target.matches(".search")) { query = e.target.value; const pos = e.target.selectionStart; renderBank(); const s = $(".search"); s.focus(); s.setSelectionRange(pos, pos); } });
+  sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { updateBadge(); if (tab === "today" && !result) renderToday(); } });
+  if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+  fetch("data/cards.json").then(r => r.json()).then(data => {
+    cards = data.cards; total = data.total || total; byW = Object.fromEntries(cards.map(c => [c.w, c]));
+    render(); save();
+  }).catch(() => { view.innerHTML = `<div class="empty">Could not load the words. Check your connection and open the app again.</div>`; });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

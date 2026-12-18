@@ -1,0 +1,101 @@
+// DrillEngine: the learning rules from HSK5-spec.md, with no DOM, so Node can test it.
+// A "day" is a whole number: calendar days since 1 Jan 1970 in the phone's own time zone.
+const Engine = (() => {
+  const GAPS = [1, 2, 4, 7, 15, 30, 60]; // box 1..7 -> days to next review
+  const MAX_ATTEMPTS = 5000;
+
+  const dayOf = (date = new Date()) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+
+  const fresh = () => ({
+    v: 1,
+    progress: {}, // word -> {box, due, first, right, wrong, picks: [last 3 wrong picks], off: suspended}
+    attempts: [], // {w, day, pick, ok, t}
+    days: {}, // day -> {queue: [word], missed: [word], done: [word], completed: bool}
+    settings: { perDay: 10, reviewCap: 10, choices: 3, rate: 0.85 },
+  });
+
+  const isNew = (s, w) => !s.progress[w];
+  const learnt = s => Object.entries(s.progress).filter(([, p]) => p.first != null);
+
+  // Build today's queue once: due reviews (oldest first, capped), then new words in rank order.
+  function ensureDay(s, cards, today) {
+    if (s.days[today]) return s.days[today];
+    const due = Object.entries(s.progress)
+      .filter(([, p]) => !p.off && p.due <= today)
+      .sort((a, b) => a[1].due - b[1].due)
+      .slice(0, s.settings.reviewCap)
+      .map(([w]) => w);
+    const fresh = cards.filter(c => isNew(s, c.w)).slice(0, s.settings.perDay).map(c => c.w);
+    s.days[today] = { queue: [...due, ...fresh], missed: [], done: [], completed: false };
+    return s.days[today];
+  }
+
+  function more(s, cards, today, n = 5) {
+    const d = ensureDay(s, cards, today), inQ = new Set(d.queue);
+    const add = cards.filter(c => isNew(s, c.w) && !inQ.has(c.w)).slice(0, n).map(c => c.w);
+    d.queue.push(...add);
+    return add.length;
+  }
+
+  const current = (s, today) => s.days[today]?.queue[0] ?? null;
+
+  // A small seeded shuffle, so the order is the same on a redraw but new on each try.
+  function shuffle(list, seedText) {
+    let h = 2166136261;
+    for (const ch of seedText) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+      const j = h % (i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Right meaning, then the learner's last wrong pick (they must beat it), then stored distractors.
+  function choices(s, card, n = s.settings.choices) {
+    const p = s.progress[card.w], tries = s.attempts.filter(a => a.w === card.w).length;
+    const pool = [card.m];
+    const last = p?.picks?.[p.picks.length - 1];
+    if (last && last !== card.m) pool.push(last);
+    for (const d of card.d) if (!pool.includes(d)) pool.push(d);
+    return shuffle(pool.slice(0, Math.max(2, n)), card.w + ":" + tries);
+  }
+
+  function answer(s, card, pick, today, source = "app") {
+    const d = s.days[today];
+    if (!d || d.queue[0] !== card.w) return null;
+    const ok = pick === card.m;
+    s.attempts.push({ w: card.w, day: today, pick, ok, t: Date.now(), src: source });
+    if (s.attempts.length > MAX_ATTEMPTS) s.attempts.splice(0, s.attempts.length - MAX_ATTEMPTS);
+    const p = s.progress[card.w] ?? { box: 0, due: today, first: null, right: 0, wrong: 0, picks: [] };
+    d.queue.shift();
+    if (!ok) {
+      p.wrong++;
+      p.picks = [...p.picks, pick].slice(-3);
+      if (!d.missed.includes(card.w)) d.missed.push(card.w);
+      d.queue.push(card.w); // comes back until answered right
+    } else {
+      p.right++;
+      p.box = d.missed.includes(card.w) ? 1 : Math.min(p.box + 1, 7);
+      p.due = today + GAPS[p.box - 1];
+      p.first = p.first ?? today; // learnt once answered right
+      d.done.push(card.w);
+      if (!d.queue.length) d.completed = true;
+    }
+    s.progress[card.w] = p; // one row per word ever answered
+    return { ok, right: card.m, pick };
+  }
+
+  const completed = (s, day) => !!s.days[day]?.completed;
+
+  // Completed days in a row, ending today, or yesterday while today is still open.
+  function streak(s, today) {
+    let n = 0;
+    for (let day = completed(s, today) ? today : today - 1; completed(s, day) && n < 3660; day--) n++;
+    return n;
+  }
+
+  return { GAPS, learnt, dayOf, fresh, ensureDay, more, current, choices, answer, completed, streak, shuffle };
+})();
+if (typeof module !== "undefined") module.exports = Engine;
