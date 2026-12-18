@@ -89,34 +89,41 @@
     token++;
     if (source) { try { source.stop(); } catch {} source = null; }
     fallback.pause();
-    const busy = "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
     if ("speechSynthesis" in window) speechSynthesis.cancel();
-    return busy;
   }
 
-  // Resolves only once the iPhone has really stopped speaking: its end event alone fires early or not at all,
-  // so also watch speechSynthesis.speaking, and give up after 8 s.
-  async function sayWord(text, my, busy) {
-    if (!("speechSynthesis" in window)) return;
-    if (busy) await wait(150); // speaking straight after cancel() can be dropped on iPhone
-    await voicesReady();
-    if (my !== token) return;
-    const u = new SpeechSynthesisUtterance(text), v = pickVoice();
+  // Says the word and resolves only once the iPhone has really finished it. iPhone's own events are unreliable
+  // after a first round (late, early, or meant for an older utterance), so: ignore events for other utterances,
+  // count the word as started only on its start event or the speaking flag, and as finished only after that
+  // plus silence. If it never starts within 3 s, it is cancelled, so it can't sound late over the sentence.
+  function sayWord(text, my) {
+    if (!("speechSynthesis" in window)) return Promise.resolve();
+    const v = pickVoice();
+    if (!v && !speechSynthesis.getVoices().length) return voicesReady().then(() => my === token && sayWord(text, my));
+    const u = new SpeechSynthesisUtterance(text);
     u.rate = Math.min(S.settings.rate, 0.85); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-CN";
-    let started = false, endedAt = 0, quiet = 0;
-    u.onstart = () => { started = true; };
-    u.onend = u.onerror = () => { endedAt = endedAt || Date.now(); };
-    const t0 = Date.now(), minMs = 300 * [...text].length / u.rate;
-    speechSynthesis.speak(u);
-    while (my === token) {
-      await wait(100);
-      const now = Date.now(), t = now - t0;
-      quiet = speechSynthesis.speaking || speechSynthesis.pending ? 0 : quiet + 1;
-      if (t < minMs) continue;
-      if (quiet >= 3 && (started || endedAt || t > 1500)) return; // silent for 300 ms
-      if (endedAt && now - endedAt > 1500) return; // ended, but the speaking flag is stuck
-      if (t > 8000) return;
-    }
+    let startAt = 0, endedAt = 0, sawFlag = false;
+    const mine = e => !e || !e.utterance || e.utterance === u;
+    u.onstart = e => { if (mine(e)) startAt = startAt || Date.now(); };
+    u.onend = u.onerror = e => { if (mine(e) && startAt) endedAt = endedAt || Date.now(); };
+    const t0 = Date.now(), minMs = 250 * [...text].length / u.rate;
+    speechSynthesis.speak(u); // straight away, inside the tap
+    return new Promise(done => {
+      let quiet = 0;
+      const tick = setInterval(() => {
+        const now = Date.now();
+        const talking = speechSynthesis.speaking && !speechSynthesis.paused;
+        if (talking) { sawFlag = true; if (!startAt && now - t0 > 50) startAt = now; }
+        quiet = talking || speechSynthesis.pending ? 0 : quiet + 1;
+        const finish = () => { clearInterval(tick); done(); };
+        if (my !== token) return finish();
+        if (!startAt) { if (now - t0 > 3000) { speechSynthesis.cancel(); finish(); } return; }
+        if (now - startAt < minMs) return;
+        if (quiet >= 3 && (sawFlag || endedAt)) return finish(); // silent for 300 ms after it started
+        if (endedAt && now - endedAt > 1000) return finish(); // ended, but the speaking flag is stuck
+        if (now - startAt > 6000) { speechSynthesis.cancel(); finish(); }
+      }, 100);
+    });
   }
 
   const fallback = new Audio();
@@ -129,6 +136,7 @@
       if (actx.state !== "running") throw new Error(actx.state);
       const s = actx.createBufferSource(); s.buffer = buf; s.playbackRate.value = RATE[S.settings.rate] ?? 1;
       s.connect(out); s.onended = () => { if (source === s) source = null; };
+      if ("speechSynthesis" in window && speechSynthesis.speaking) speechSynthesis.cancel(); // never over the word
       source = s; s.start();
     } catch {
       if (my !== token) return;
@@ -138,11 +146,11 @@
   }
 
   function playCard(c) {
-    const busy = stopAudio(), my = token;
+    stopAudio(); const my = token;
     if (S.settings.voice !== "rec" || !c.a) return speak(c.w, c.x);
     audioUnlock();
     const loaded = actx ? loadSentence(c.a) : null; loaded?.catch(() => {});
-    sayWord(c.w, my, busy).then(() => wait(GAP_MS)).then(() => { if (my === token) playSentence(c, my, loaded); });
+    sayWord(c.w, my).then(() => wait(GAP_MS)).then(() => { if (my === token) playSentence(c, my, loaded); });
   }
 
   const marked = c => esc(c.x).replace(esc(c.w), `<mark>${esc(c.w)}</mark>`);
