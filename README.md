@@ -1,0 +1,31 @@
+# HSK 5 Drill
+
+Native iPhone app + Home Screen widget that drill the HSK 5 word list (HSK 3.0, simplified) with pinyin, example sentences and multiple choice. Full spec: [HSK5-spec.md](HSK5-spec.md).
+
+## Status
+
+| Step | State |
+|---|---|
+| Spec | In repo |
+| Word list (1,059 words) | `content/hsk5_words.min.json` |
+| Generate `hsk5_cards.json` (sentences, distractors) | Not started |
+| Xcode project, DrillEngine, tests | Not started: needs a Mac with Xcode |
+| Today tab, widgets, other tabs | Not started |
+
+## Spec review (18 Dec 2026)
+
+Blockers
+1. **A Mac with Xcode is needed** to build the app and put it on the iPhone. The cloud session that wrote this repo runs Linux, with no Swift toolchain, so it can write the Swift code but cannot compile or test it.
+2. **Apple account:** with a free Apple ID the app stops opening after 7 days and has to be reinstalled from the Mac. A paid Apple Developer account ($99 a year) lasts a year. The spec says the App Group needs the paid account; check this on the first build.
+3. **Content generation** uses the Claude API: it needs an API key and costs a little (1,059 words, batch price). The other option is to have Claude Code write the cards in a session, which needs no key.
+
+Smaller points
+4. **Small widget Yes/No:** answering "No" to a wrong meaning is "right" without the learner ever seeing the right one. Suggest: a "No" that is right shows the right meaning and counts only as "seen", or Small uses 2 choices like Medium.
+5. **"100%" streak rule:** wrong cards come back until answered right, so every finished day is 100%. The rule really means "finish the queue". Fine, but say so in the app.
+6. **Pinyin syllable check:** skip punctuation and digits, and count erhua (儿, as in 小偷儿) as part of the syllable before it, or the check fails on good sentences.
+7. **Word list readings:** some words have several readings in the list (令 lìng / lǐng, 神 shén / Shén). The script must ask Claude for the HSK 5 reading, not take the list's first one.
+8. **The Claude widget** (Mandarin Streak) keeps its own streak; once this app ships, it can be removed.
+
+## Credits
+
+Word list: [drkameleon/complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT licence (`content/LICENSE-complete-hsk-vocabulary.txt`).
