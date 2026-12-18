@@ -1,6 +1,6 @@
 # HSK 5 Drill
 
-Native iPhone app + Home Screen widget that drill the HSK 5 word list (HSK 3.0, simplified) with pinyin, example sentences and multiple choice. Full spec: [HSK5-spec.md](HSK5-spec.md).
+Offline iPhone web app (GitHub Pages) that drills the HSK 5 word list (HSK 3.0, simplified) with pinyin, example sentences, audio and multiple choice. Original native-app spec: [HSK5-spec.md](HSK5-spec.md).
 
 ## Status (18 Dec 2026)
 
