@@ -1,4 +1,7 @@
-"""Record natural audio for every card: the word and the sentence, as audio/<hash>.mp3.
+"""Record natural audio for every card's example sentence, as audio/<hash>.mp3.
+
+Words alone are NOT recorded: Kokoro gets the tone of a word spoken on its own wrong (the user heard it
+wrong every time), so the app says the word with the iPhone voice and plays this recording for the sentence.
 
 Voice: Kokoro v1.0 multi-lang (Apache 2.0) speaker zm_yunxi (id 50), run locally with sherpa-onnx.
 Needs: pip install sherpa-onnx soundfile pypinyin; ffmpeg; the model folder from
@@ -55,7 +58,7 @@ def main(model_dir):
     pool = sorted({ch for w in words for ch in w["s"]} | {ch for r in rows() for ch in r[3]})
     tts, made = None, 0
     for w, p, m, x, xp, e, d in rows():
-        for kind, text, speed in (("word", spoken_word(w, p, pool), 0.8), ("sentence", x, 0.9)):
+        for kind, text, speed in (("sentence", x, 0.9),):
             f = os.path.join(out, audio_name(w if kind == "word" else x))
             if os.path.exists(f): continue
             if kind == "word" and text != w: print(f"  {w} ({p}) spoken as {text}")

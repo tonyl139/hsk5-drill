@@ -55,12 +55,24 @@
   // Recorded natural voice (Kokoro "Yunxi"): word, then sentence, from audio/. Falls back to the phone's voice.
   const player = new Audio(); player.preload = "auto";
   const RATE = { 0.6: 0.75, 0.85: 1, 1: 1.15 };
+  // The word: the iPhone's own voice (a recorded word alone had the wrong tone). The sentence: the recording.
   function playCard(c) {
     if (S.settings.voice !== "rec" || !c.a) return speak(c.w, c.x);
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
-    const files = [...c.a];
-    const next = () => { const f = files.shift(); if (!f) return; player.src = "audio/" + f; player.playbackRate = RATE[S.settings.rate] ?? 1; player.play().catch(() => speak(c.w, c.x)); };
-    player.onended = next; player.pause(); next();
+    player.pause();
+    player.src = "audio/" + c.a; player.playbackRate = RATE[S.settings.rate] ?? 1;
+    // Unlock the player inside the tap, so it may start later when the word has been said.
+    player.muted = true;
+    const ready = player.play().then(() => { player.pause(); player.currentTime = 0; player.muted = false; }).catch(() => { player.muted = false; });
+    const sentence = () => ready.then(() => player.play()).catch(() => speak(c.x));
+    if (!("speechSynthesis" in window)) return sentence();
+    speechSynthesis.cancel();
+    voicesReady().then(() => {
+      const u = new SpeechSynthesisUtterance(c.w), v = pickVoice();
+      u.rate = Math.min(S.settings.rate, 0.85); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-CN";
+      let done = false; const go = () => { if (!done) { done = true; setTimeout(sentence, 250); } };
+      u.onend = go; u.onerror = go; setTimeout(go, 2500);
+      speechSynthesis.speak(u);
+    });
   }
 
   const marked = c => esc(c.x).replace(esc(c.w), `<mark>${esc(c.w)}</mark>`);
@@ -180,8 +192,8 @@
       <h2>Voice</h2>
       ${(() => { const vs = zhVoices(), rec = S.settings.voice === "rec", cur = rec ? null : pickVoice();
         const row = (id, label, on) => `<button class="row" style="min-height:52px" data-voice="${esc(id)}"><span class="mid"><div>${label}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${on ? "✓" : ""}</span></button>`;
-        return `<div class="list">${row("rec", "Yunxi · recorded, natural", rec)}${vs.map(v => row(v.voiceURI, esc(voiceLabel(v)) + ' <span class="small muted">· iPhone voice</span>', cur && v.voiceURI === cur.voiceURI)).join("")}</div>`; })()}
-      <p class="note">Now using: <b>${S.settings.voice === "rec" ? "Yunxi (recorded)" : esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample. Recorded audio works offline; the iPhone voice reads cards that have no recording yet.</p>
+        return `<div class="list">${row("rec", "Yunxi · recorded sentences", rec)}${vs.map(v => row(v.voiceURI, esc(voiceLabel(v)) + ' <span class="small muted">· iPhone voice</span>', cur && v.voiceURI === cur.voiceURI)).join("")}</div>`; })()}
+      <p class="note">Now using: <b>${S.settings.voice === "rec" ? "Yunxi (recorded) for sentences, iPhone voice for single words" : esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample. Recorded audio works offline; the iPhone voice reads cards that have no recording yet.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
         ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
@@ -207,7 +219,7 @@
     if (el.dataset.pick != null) return pick(+el.dataset.pick);
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
-    if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); if (el.dataset.voice === "rec") playCard(cards[0]); else speak("你好，我们开始学习吧。"); return; }
+    if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); if (el.dataset.voice === "rec") playCard(cards[1]); else speak("你好，我们开始学习吧。"); return; }
     if (el.dataset.set) { const v = +el.dataset.val; S.settings[el.dataset.set] = v; save(); renderSettings(); return; }
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);

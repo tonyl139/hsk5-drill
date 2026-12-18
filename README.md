@@ -16,7 +16,7 @@ Decision: build it as an **offline web app on GitHub Pages** (no Mac needed). Th
 | Offline (service worker), icon badge | Done; badge needs a real iPhone to check |
 | Remaining 859 cards | To do, in batches of about 100 |
 
-Audio: iPhone web apps can only use the basic Tingting voice, so every word and sentence is pre-recorded with Kokoro v1.0 (Apache 2.0) speaker "Yunxi" via sherpa-onnx: `python3 content/make_audio.py <kokoro-multi-lang-v1_0 folder>` (skips existing files), files in `audio/`.
+Audio: iPhone web apps can only use the basic Tingting voice, so every example sentence is pre-recorded with Kokoro v1.0 (Apache 2.0) speaker "Yunxi" via sherpa-onnx: `python3 content/make_audio.py <kokoro-multi-lang-v1_0 folder>` (skips existing files), files in `audio/`. Single words are said by the iPhone voice: Kokoro got the tone of a lone word wrong.
 
 Add cards: write `content/cards_NNN.json` rows `[word, pinyin, meaning, sentence, sentence pinyin, translation, [2 wrong meanings]]`, run `content/make_audio.py`, then `python3 content/build_cards.py`, bump `VERSION` in `sw.js`.
 

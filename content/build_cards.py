@@ -48,8 +48,8 @@ def main():
             if len(m.replace(";", " ").split()) > 5 and not m.startswith("classifier"): warnings.append(f"{tag}: meaning over 5 words")
             if len(e.split()) > 9: warnings.append(f"{tag}: translation over 9 words")
             card = {"w": w, "p": p, "m": m, "x": x, "xp": xp, "e": e, "d": d, "r": rank.get(w, 10**6)}
-            aw, ax = audio_file(w), audio_file(x)
-            if aw and ax: card["a"] = [aw, ax]
+            ax = audio_file(x)
+            if ax: card["a"] = ax
             else: warnings.append(f"{tag}: no recorded audio yet (run content/make_audio.py)")
             cards.append(card)
     cards.sort(key=lambda c: c["r"])

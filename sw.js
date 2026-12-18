@@ -1,8 +1,8 @@
 // Offline: cache the app shell and the cards. Bump VERSION on every release.
-const VERSION = "hsk5-v6";
+const VERSION = "hsk5-v7";
 const FILES = ["./", "index.html", "style.css", "engine.js", "app.js", "data/cards.json", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 // Also store every recorded audio file, so the voice works offline (about 4 MB).
-const audioFiles = () => fetch("data/cards.json").then(r => r.json()).then(d => d.cards.flatMap(c => (c.a || []).map(f => "audio/" + f))).catch(() => []);
+const audioFiles = () => fetch("data/cards.json").then(r => r.json()).then(d => d.cards.filter(c => c.a).map(c => "audio/" + c.a)).catch(() => []);
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(async c => {
   await c.addAll(FILES);
   for (const f of await audioFiles()) { const old = await caches.match(f); if (old) await c.put(f, old); else await c.add(f).catch(() => {}); }
