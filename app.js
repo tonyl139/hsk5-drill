@@ -32,13 +32,21 @@
   const pickVoice = () => { const vs = zhVoices(); return vs.find(v => v.voiceURI === S.settings.voice) || vs[0] || null; };
   const voiceLabel = v => v.name.replace(/\s*\((Enhanced|Premium)\)/i, "") + (tier(v) === 2 ? " · Premium" : tier(v) === 1 ? " · Enhanced" : "");
 
-  function speak(...parts) {
+  // iPhone can list voices late, and picks its default voice for a bare "zh-CN" tag:
+  // so wait for the list, then set the chosen voice and that voice's own language tag.
+  function voicesReady() {
+    if (!("speechSynthesis" in window) || speechSynthesis.getVoices().length) return Promise.resolve();
+    return new Promise(res => { const t = setTimeout(res, 1500); speechSynthesis.addEventListener?.("voiceschanged", () => { clearTimeout(t); res(); }, { once: true }); });
+  }
+  async function speak(...parts) {
     if (!("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
+    await voicesReady();
     const voice = pickVoice();
     for (const text of parts) {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "zh-CN"; u.rate = S.settings.rate; if (voice) u.voice = voice;
+      u.rate = S.settings.rate;
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "zh-CN";
       speechSynthesis.speak(u);
     }
   }
@@ -160,6 +168,7 @@
       <h2>Voice</h2>
       ${(() => { const vs = zhVoices(), cur = pickVoice(); return vs.length ? `<div class="list">${vs.map(v => `<button class="row" style="min-height:52px" data-voice="${esc(v.voiceURI)}"><span class="mid"><div>${esc(voiceLabel(v))}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${cur && v.voiceURI === cur.voiceURI ? "✓" : ""}</span></button>`).join("")}</div>`
         : `<div class="list"><div class="set"><span class="small muted">No Chinese voice found on this device yet.</span></div></div>`; })()}
+      <p class="note">Now using: <b>${esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample.</p>
       <p class="note">For a more natural voice, download one on your iPhone (once, about 2 minutes): <b>Settings → Accessibility → Spoken Content → Voices → Chinese (China mainland)</b>, pick a voice marked <b>Premium</b> or <b>Enhanced</b> (for example Lilian or Yu-shu) and tap download. Then close and reopen this app and choose it here.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
