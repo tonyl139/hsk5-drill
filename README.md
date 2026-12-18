@@ -10,15 +10,18 @@ Decision: build it as an **offline web app on GitHub Pages** (no Mac needed). Th
 |---|---|
 | Spec (`HSK5-spec.md`) | In repo. Web version: localStorage in place of SwiftData, Web Speech in place of AVSpeechSynthesizer, no widget |
 | Word list (1,059 words) | `content/hsk5_words.min.json` |
-| Cards | **200 of 1,059** written (`content/cards_001.json`, `cards_002.json`), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
+| Cards | **500 of 1,059** written (`content/cards_001.json` to `cards_005.json`, 100 each), checked by `content/build_cards.py` (pypinyin), built to `data/cards.json` |
 | Engine (`engine.js`) + 12 unit tests | Done: `node --test test/engine.test.js` |
 | Today, Word bank, Stats, Settings | Done, tested on iPhone 14 Pro and iPhone SE sizes (Playwright) |
 | Offline (service worker), icon badge | Done; badge needs a real iPhone to check |
-| Remaining 859 cards | To do, in batches of about 100 |
+| Remaining 559 cards | To do, in batches of 100 |
 
 Audio: iPhone web apps can only use the basic Tingting voice, so every example sentence is pre-recorded with Kokoro v1.0 (Apache 2.0) speaker "Yunxi" via sherpa-onnx: `python3 content/make_audio.py <kokoro-multi-lang-v1_0 folder>` (skips existing files), files in `audio/`. Single words are said by the iPhone voice: Kokoro got the tone of a lone word wrong. Playback waits until the iPhone has really stopped speaking (end event plus `speechSynthesis.speaking`), pauses 2 s (iPhone fades other sound back up after speaking; 1 and 1.5 s started the sentence quiet), then plays the sentence through Web Audio with a 1.4× boost: iPhone turns other sound down while it speaks, which made overlapping sentences quiet. Recordings are compressed and limited to about -13 LUFS.
 
-Add cards: write `content/cards_NNN.json` rows `[word, pinyin, meaning, sentence, sentence pinyin, translation, [2 wrong meanings]]`, run `content/make_audio.py`, then `python3 content/build_cards.py`, bump `VERSION` in `sw.js`.
+Voice misreadings: Kokoro reads a word missing from its lexicon one character at a time, with each character's default tone (得 dé, 只 zhǐ, 倒 dào, 漂 piāo...). `content/check_voice.py <kokoro folder>` (needs jieba on `PYTHONPATH`) simulates its reading and flags every tone that differs from the card's pinyin. The fix goes in `content/spoken_fixes.json`: the real sentence maps to a same-sounding text the voice is given instead (得 -> 的, 漂亮 -> 票亮). The card still shows the real sentence; the audio file name is a hash of the spoken text, so a fix makes a new file.
+
+Add cards: write `content/cards_NNN.json` rows `[word, pinyin, meaning, sentence, sentence pinyin, translation, [2 wrong meanings]]`, run `content/make_audio.py`, `content/check_voice.py` (fix and re-record until 0 flagged), then `python3 content/build_cards.py`, bump `VERSION` in `sw.js`.
+Rules the builder enforces: the sentence contains the word, at most 12 hanzi, 2 distinct wrong meanings, and **the English translation uses at least one of the meaning's glosses** (meaning "god; spirit; amazing" -> "This story is **amazing**!"; classifiers exempt), no repeated word, sentence or meaning text (near-synonyms get different glosses). It writes `content/coverage_report.md`: the glosses each translation uses, with cards that use 2 or more marked. Before release, every new batch gets a separate review pass for natural Chinese, correct pinyin, natural English (no literal idioms) and wrong meanings that are really wrong.
 
 ## Spec review (18 Dec 2026)
 

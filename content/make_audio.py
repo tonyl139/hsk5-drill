@@ -20,8 +20,17 @@ SPEAKER, VOICE_TAG = 50, "kokoro-yunxi-v3"  # v3: louder (about -10 LUFS), heavy
 OVERRIDES = {"待": "呆"}  # dāi: no clean homophone by pypinyin; Kokoro reads 呆 as dāi
 
 
+FIXES = {k: v for k, v in json.load(open(os.path.join(ROOT, "content", "spoken_fixes.json"), encoding="utf-8")).items() if not k.startswith("_")}
+
+
+def spoken(sentence):
+    """What the voice is given: the sentence, or its same-sounding stand-in from content/spoken_fixes.json."""
+    return FIXES.get(sentence, sentence)
+
+
 def audio_name(text):
-    return hashlib.sha1((VOICE_TAG + ":" + text).encode()).hexdigest()[:12] + ".mp3"
+    """Named after the text actually spoken, so a fixed recording gets a new name and phones fetch it fresh."""
+    return hashlib.sha1((VOICE_TAG + ":" + spoken(text)).encode()).hexdigest()[:12] + ".mp3"
 
 
 def to_mp3(src, dst):
@@ -72,7 +81,8 @@ def main(model_dir):
             if os.path.exists(f): continue
             if kind == "word" and text != w: print(f"  {w} ({p}) spoken as {text}")
             tts = tts or engine(model_dir)
-            g = tts.generate(text, sid=SPEAKER, speed=speed)
+            if spoken(text) != text: print(f"  {text} spoken as {spoken(text)}")
+            g = tts.generate(spoken(text), sid=SPEAKER, speed=speed)
             with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
                 sf.write(tmp.name, g.samples, g.sample_rate)
                 to_mp3(tmp.name, f)

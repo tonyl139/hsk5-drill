@@ -201,9 +201,17 @@
         <button class="speak" data-act="speak" aria-label="Play audio">${SPEAKER}</button></div>
       <div class="sentence"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div>${result ? `<div class="en">${esc(c.e)}</div>` : ""}</div></div>
       <div class="choices" role="group" aria-label="What does ${esc(c.w)} mean?">${opts.map(choice).join("")}</div>
-      ${result ? `<div class="answer-bar"><div class="verdict ${result.ok ? "ok" : "no"}" role="status"><b>${result.ok ? "Right" : "Not quite"}</b>${result.ok ? esc(c.m) : `It means “${esc(c.m)}”. You picked “${esc(result.pick)}”. It comes back later today.`}</div>
+      ${result ? `<div class="answer-bar"><p class="sr-only" role="status">${result.ok ? "Right." : `Wrong. It means ${esc(c.m)}.`} ${esc(c.e)}</p>
         <button class="primary" data-act="next">Next</button></div>` : ""}`;
     view._opts = opts;
+  }
+
+  // The green choice is the only place the right meaning shows: on a short screen, scroll it out from behind the Next bar.
+  function revealRight() {
+    const right = $(".choice.right"), bar = $(".answer-bar"); if (!right || !bar) return;
+    const barTop = innerHeight - bar.offsetHeight - ($(".tabs")?.offsetHeight || 0); // final spot, not mid slide-in
+    const hidden = right.getBoundingClientRect().bottom + 12 - barTop;
+    if (hidden > 0) scrollBy({ top: hidden, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function pick(i) {
@@ -212,7 +220,7 @@
     if (!r) return;
     result = { w, pick: opts[i], ok: r.ok, choices: opts };
     if (navigator.vibrate) navigator.vibrate(r.ok ? 10 : [20, 40, 20]);
-    save(); renderToday();
+    save(); renderToday(); revealRight();
   }
 
   // ---------- Word bank ----------
@@ -316,7 +324,7 @@
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);
     if (act === "speak-sheet") playCard(byW[el.dataset.word]);
-    if (act === "next") { stopAudio(); result = null; renderToday(); }
+    if (act === "next") { stopAudio(); result = null; renderToday(); scrollTo(0, 0); }
     if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
     if (act === "close") { stopAudio(); sheet.close(); }
     if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); renderBank(); }
