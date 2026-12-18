@@ -8,7 +8,7 @@
   const MUTED = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
   const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 
-  let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, celebrate = false, filter = "all", query = "";
+  let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, sel = null, celebrate = false, filter = "all", query = "";
   let S = load();
   if (!S.settings.recVoice) { S.settings.voice = "rec"; S.settings.recVoice = 1; } // recorded voice is the default
   if (S.settings.auto == null) S.settings.auto = true; // audio plays by itself after each answer
@@ -182,6 +182,7 @@
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${size}" aria-valuenow="${at}"><i style="width:${size ? (at / size) * 100 : 0}%"></i></div>`;
     const w = result ? result.w : Engine.current(S, t);
     if (!w) {
+      view.classList.remove("has-bar");
       const left = cards.filter(c => !S.progress[c.w]).length, party = celebrate && size; celebrate = false;
       const firstTry = d.done.filter(x => !d.missed.includes(x)).length;
       const missed = d.missed.filter(x => byW[x] && S.progress[x]);
@@ -208,7 +209,8 @@
     const choice = (m, i) => {
       let cls = "choice" + (flip ? " word" : ""), mark = "";
       if (result) { if (m === rightOpt) { cls += " right"; mark = "✓"; } else if (m === result.pick) { cls += " wrong"; mark = "✕"; } else cls += " dim"; }
-      return `<button class="${cls}" data-pick="${i}" ${result ? "disabled" : ""}>${label(m)}<span class="mark" aria-hidden="true">${mark}</span></button>`;
+      else if (i === sel) { cls += " sel"; mark = "●"; }
+      return `<button class="${cls}" data-pick="${i}" ${result ? "disabled" : `aria-pressed="${i === sel}"`}>${label(m)}<span class="mark" aria-hidden="true">${mark}</span></button>`;
     };
     const body = flip && !result
       ? `<div class="meaning">${esc(c.m)}</div>`
@@ -216,14 +218,24 @@
         <button class="speak" data-act="speak" aria-label="Play audio">${SPEAKER}</button></div>
       <div class="sentence"><div class="zh">${marked(c)}</div><div class="xp">${esc(c.xp)}</div>${result ? `<div class="en">${esc(c.e)}</div>` : ""}</div>`;
     const status = result ? (result.ok ? "Right." : flip ? `Wrong. The word is ${esc(c.w)}, ${esc(c.p)}.` : `Wrong. It means ${esc(c.m)}.`) + " " + esc(c.e) : "";
-    view.classList.toggle("has-bar", !!result);
+    view.classList.add("has-bar");
     view.innerHTML = head + `<div class="card${result ? "" : " enter"}" data-w="${esc(w)}">
       <div class="tag">${tag || "&nbsp;"}</div>
       ${body}</div>
       <div class="choices" role="group" aria-label="${flip ? `Which word means ${esc(c.m)}?` : `What does ${esc(c.w)} mean?`}">${opts.map(choice).join("")}</div>
-      ${result ? `<div class="answer-bar"><p class="sr-only" role="status">${status}</p>
-        <button class="primary" data-act="next">Next</button></div>` : ""}`;
+      ${result ? `<div class="answer-bar steady"><p class="sr-only" role="status">${status}</p>
+        <button class="primary" data-act="next">Next</button></div>`
+      : `<div class="answer-bar"><button class="primary" data-act="check" ${sel == null ? "disabled" : ""}>Check</button></div>`}`;
     view._opts = opts; view._flip = flip;
+    if (!result) requestAnimationFrame(fitChoices);
+  }
+
+  // Small screen, long card: nudge the page so the last choice clears the Check bar (no scrolling to find it).
+  function fitChoices() {
+    const last = [...document.querySelectorAll(".choice")].at(-1), bar = $(".answer-bar"); if (!last || !bar || result) return;
+    const barTop = innerHeight - bar.offsetHeight - ($(".tabs")?.offsetHeight || 0);
+    const hidden = last.getBoundingClientRect().bottom + 6 - barTop;
+    if (hidden > 0) scrollBy(0, hidden);
   }
 
   // The green choice is the only place the right meaning shows: on a short screen, scroll it out from behind the Next bar.
@@ -232,6 +244,14 @@
     const barTop = innerHeight - bar.offsetHeight - ($(".tabs")?.offsetHeight || 0); // final spot, not mid slide-in
     const hidden = right.getBoundingClientRect().bottom + 12 - barTop;
     if (hidden > 0) scrollBy({ top: hidden, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
+  // Two taps: choose (changeable, the thumb can rest), then Check in the same spot as Next.
+  function choose(i) {
+    if (result) return;
+    sel = i;
+    document.querySelectorAll(".choice").forEach((b, k) => { const on = k === i; b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); b.querySelector(".mark").textContent = on ? "●" : ""; });
+    $("[data-act=check]")?.removeAttribute("disabled");
   }
 
   function pick(i) {
@@ -336,8 +356,8 @@
 
   document.addEventListener("click", async e => {
     const el = e.target.closest("button"); if (!el) return;
-    if (el.dataset.tab) { stopAudio(); tab = el.dataset.tab; result = null; render(); scrollTo(0, 0); return; }
-    if (el.dataset.pick != null) return pick(+el.dataset.pick);
+    if (el.dataset.tab) { stopAudio(); tab = el.dataset.tab; result = null; sel = null; render(); scrollTo(0, 0); return; }
+    if (el.dataset.pick != null) return choose(+el.dataset.pick);
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
     if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); if (el.dataset.voice === "rec") playCard(cards[1]); else speak("你好，我们开始学习吧。"); return; }
@@ -345,14 +365,15 @@
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);
     if (act === "speak-sheet") playCard(byW[el.dataset.word]);
-    if (act === "next") { stopAudio(); result = null; celebrate = true; renderToday(); celebrate = false; scrollTo(0, 0); }
+    if (act === "check" && sel != null) { const i = sel; sel = null; pick(i); }
+    if (act === "next") { stopAudio(); result = null; sel = null; celebrate = true; renderToday(); celebrate = false; scrollTo(0, 0); }
     if (act === "auto") { S.settings.auto = !S.settings.auto; save(); if (!S.settings.auto) stopAudio();
       el.setAttribute("aria-pressed", S.settings.auto); el.innerHTML = S.settings.auto ? SPEAKER : MUTED; }
     if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
     if (act === "close") { stopAudio(); sheet.close(); }
     if (act === "suspend") { const p = S.progress[el.dataset.word]; p.off = !p.off; save(); openWord(el.dataset.word); render(); }
     if (act === "reset-word" && confirm("Reset this word? It goes back to the new words.")) { delete S.progress[el.dataset.word]; save(); sheet.close(); render(); }
-    if (act === "reset-all" && confirm("Reset all progress? Your streak, word bank and stats are erased.")) { S = Engine.fresh(); result = null; save(); if ("clearAppBadge" in navigator) navigator.clearAppBadge().catch(() => {}); render(); }
+    if (act === "reset-all" && confirm("Reset all progress? Your streak, word bank and stats are erased.")) { S = Engine.fresh(); result = null; sel = null; save(); if ("clearAppBadge" in navigator) navigator.clearAppBadge().catch(() => {}); render(); }
     if (act === "badge") { try { await Notification.requestPermission(); } catch {} updateBadge(); renderSettings(); }
   });
   document.addEventListener("input", e => { if (e.target.matches(".search")) { query = e.target.value; const pos = e.target.selectionStart; renderBank(); const s = $(".search"); s.focus(); s.setSelectionRange(pos, pos); } });
