@@ -177,69 +177,36 @@
   }
   const chime = () => cue("G5", "D6"), buzz = () => cue("G5", "C#5");
 
-  // Day finished: a bright rising arpeggio, then a held major chord (about 1.6 s), made here like the chime.
-  function fanfare() {
+  // Day finished: a bright rising arpeggio, then a held major chord, made here like the cues. It is scheduled to land on
+  // the celebration's big moment (delay, in seconds). A milestone gets a two-octave run and a fuller chord.
+  function fanfare(delay = 0, big = false) {
     audioUnlock(); if (!actx) return;
-    const t0 = actx.currentTime + 0.03, master = actx.createGain();
-    master.gain.value = 0.36; master.connect(actx.destination); // +20% with the cues: peak about 0.51, still above them
+    const t0 = actx.currentTime + 0.03 + delay, master = actx.createGain();
+    master.gain.value = big ? 0.3 : 0.36; master.connect(actx.destination);
     const note = (f, at, len, vol, type = "triangle") => {
       const o = actx.createOscillator(), g = actx.createGain(), t = t0 + at;
       o.type = type; o.frequency.value = f;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05);
     };
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, i * 0.09, 0.3, 0.9)); // C5 E5 G5 C6
-    [523.25, 659.25, 783.99, 1046.5].forEach(f => note(f, 0.42, 1.2, 0.45));           // held C major chord
-    [1567.98, 2093].forEach((f, i) => note(f, 0.5 + i * 0.08, 0.5, 0.25, "sine"));      // sparkle on top
+    const C = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+    const run = big ? [261.63, 329.63, 392, ...C, 1318.51, 1567.98] : C; // from C4 up to G6
+    run.forEach((f, i) => note(f, i * (big ? 0.07 : 0.09), 0.3, 0.9));
+    const at = run.length * (big ? 0.07 : 0.09) + 0.06, chord = big ? [261.63, 392, ...C] : C;
+    chord.forEach(f => note(f, at, big ? 2.2 : 1.2, big ? 0.38 : 0.45));
+    [1567.98, 2093, ...(big ? [2637.02, 3135.96] : [])].forEach((f, i) => note(f, at + 0.08 + i * 0.08, 0.5, 0.25, "sine")); // sparkle on top
   }
 
-  // Full-screen reward when the day's set is done: flame, streak number ticking up, confetti, fanfare.
-  function showCelebration(streak, firstTry, total) {
-    if (S.settings.auto) fanfare(); // still inside the Next tap
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, prev = Math.max(0, streak - 1);
-    const el = document.createElement("div");
-    el.className = "cheer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${plural(streak, "day")} streak`);
-    el.innerHTML = `<canvas aria-hidden="true"></canvas>
-      <div class="cheer-body">
-        <div class="cheer-flame">${FLAME}</div>
-        <div class="cheer-num" aria-hidden="true"><span class="old">${prev}</span><span class="new">${streak}</span></div>
-        <p class="cheer-label">${streak === 1 ? "day streak" : "day streak"}</p>
-        <p class="cheer-title">${streak === 1 ? "Streak started!" : "Streak extended!"}</p>
-        <p class="cheer-score">${firstTry} of ${total} right first try</p>
-      </div>
-      <button class="cheer-go" data-act="cheer-close">Continue</button>`;
-    document.body.append(el);
-    requestAnimationFrame(() => el.classList.add("on"));
-    if (!reduce) confetti(el.querySelector("canvas"));
-    el.querySelector(".cheer-go").focus({ preventScroll: true });
+  // Full-screen reward when the day's set is done. The scene comes from the streak (Engine.celebration); drawing is in
+  // celebrate.js. Once per day: finishing "5 more words" later does not play it again.
+  function showCelebration(streak, firstTry, total, preview = false, forceDaily = false) {
+    const t = today();
+    if (!preview) { if (S.cheered === t) return; S.cheered = t; save(); }
+    const c = forceDaily ? { kind: "daily", streak, spirit: (streak - 1) % 7 } : Engine.celebration(streak); // preview 1-7: always that spirit
+    const r = Celebrate.show({ ...c, firstTry, total, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    if (S.settings.auto) fanfare(r.hit, c.kind === "milestone"); // still inside the tap
   }
-  function closeCelebration() {
-    const el = $(".cheer"); if (!el) return;
-    el.classList.remove("on"); el.classList.add("off");
-    setTimeout(() => el.remove(), 300);
-  }
-  function confetti(cv) {
-    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight, ctx = cv.getContext("2d");
-    cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
-    const colours = ["#FFD23F", "#FFFFFF", "#4CD964", "#5AC8FA", "#FF9F0A", "#FF2D55"];
-    const bits = Array.from({ length: 140 }, (_, i) => { const left = i % 2 === 0;
-      return { x: left ? -10 : W + 10, y: H * (0.55 + Math.random() * 0.25), vx: (left ? 1 : -1) * (4 + Math.random() * 7), vy: -(9 + Math.random() * 9),
-        r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: colours[i % colours.length], delay: Math.random() * 12 }; });
-    let frame = 0;
-    const tick = () => {
-      if (!cv.isConnected) return;
-      ctx.clearRect(0, 0, W, H); let alive = 0;
-      for (const b of bits) {
-        if (frame < b.delay) { alive++; continue; }
-        b.vy += 0.32; b.vx *= 0.985; b.vy *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
-        if (b.y < H + 20) alive++;
-        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.scale(1, Math.abs(Math.cos(b.r * 2)) * 0.8 + 0.2);
-        ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
-      }
-      frame++; if (alive && frame < 400) requestAnimationFrame(tick); else ctx.clearRect(0, 0, W, H);
-    };
-    requestAnimationFrame(tick);
-  }
+  const closeCelebration = () => Celebrate.close();
 
   // If iPhone pauses Web Audio mid-sentence, pick it back up.
   const keepRunning = () => { if (source && actx.state !== "running") actx.resume().catch(() => {}); };
@@ -266,12 +233,12 @@
     const w = result ? result.w : Engine.current(S, t);
     if (!w) {
       view.classList.remove("has-bar");
-      const left = cards.filter(c => !S.progress[c.w]).length, party = false, cheer = celebrate && size; celebrate = false;
+      const left = cards.filter(c => !S.progress[c.w]).length, cheer = celebrate && size; celebrate = false;
       const firstTry = d.done.filter(x => !d.missed.includes(x)).length;
       const missed = d.missed.filter(x => byW[x] && S.progress[x]);
       const more = left ? `<button class="primary" data-act="more">5 more words</button>` : `<p class="muted small">All ${cards.length} written cards are in your word bank. More words come with the next update (${cards.length} of ${fmt(total)}).</p>`;
-      view.innerHTML = head + (size ? `<div class="card done${party ? " party" : " enter"}">
-          <div class="big"><span class="flame">${FLAME}${party ? `<span class="sparks" aria-hidden="true">${"<i></i>".repeat(10)}</span>` : ""}</span><span class="num">${streak}</span></div>
+      view.innerHTML = head + (size ? `<div class="card done enter">
+          <div class="big"><span class="flame">${FLAME}</span><span class="num">${streak}</span></div>
           <p class="day-label muted small">${streak === 1 ? "day" : "days"} in a row</p>
           <p class="headline">Done for today</p>
           <p class="score"><b>${firstTry} of ${d.done.length}</b> right first try</p>
@@ -426,6 +393,9 @@
         const row = (id, label, on) => `<button class="row" style="min-height:52px" data-voice="${esc(id)}"><span class="mid"><div>${label}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${on ? "✓" : ""}</span></button>`;
         return `<div class="list">${row("rec", "Yunxi · recorded sentences", rec)}${vs.map(v => row(v.voiceURI, esc(voiceLabel(v)) + ' <span class="small muted">· iPhone voice</span>', cur && v.voiceURI === cur.voiceURI)).join("")}</div>`; })()}
       <p class="note">Now using: <b>${S.settings.voice === "rec" ? "Yunxi (recorded) for sentences, iPhone voice for single words" : esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample. Recorded audio works offline; the iPhone voice reads cards that have no recording yet.</p>
+      <h2>Streak celebration</h2>
+      <div class="list"><div class="set"><span class="small">Preview day</span>${`<div class="seg" role="group">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button data-preview="${n}" aria-label="Day ${n}">${n}</button>`).join("")}<button data-preview="30" aria-label="Milestone">★</button></div>`}</div></div>
+      <p class="note">Each streak day brings the next of seven gourd spirits; on milestone days (7, 14, 30, 60, 90, 100, 365, then every 100 and every 365) all seven merge into the diamond gourd.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
         ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
@@ -452,6 +422,7 @@
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
     if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); if (el.dataset.voice === "rec") playCard(cards[1]); else speak("你好，我们开始学习吧。"); return; }
+    if (el.dataset.preview) { const n = +el.dataset.preview; return showCelebration(n, 9, 10, true, n <= 7); }
     if (el.dataset.set) { const v = +el.dataset.val; S.settings[el.dataset.set] = v; save(); renderSettings(); return; }
     const act = el.dataset.act, t = today();
     if (act === "speak") playCard(byW[$(".card").dataset.w]);

@@ -155,3 +155,17 @@ test("wordChoices: right word plus same-length words with no shared gloss", () =
   for (const w of opts) assert.ok(["安装", "办法", "保险", "表演"].includes(w), w);
   assert.deepEqual(E.wordChoices(s, cs, cs[0], 3), opts);
 });
+
+test("celebration: spirit rotates by streak day, number untouched", () => {
+  const sp = n => E.celebration(n).spirit;
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(sp), [0, 1, 2, 3, 4, 5]);
+  assert.equal(sp(8), 0); assert.equal(sp(15), 0); assert.equal(sp(30 + 1), 2); assert.equal(sp(21), 6);
+  assert.equal(E.celebration(42).streak, 42);
+});
+
+test("celebration: milestones from the list, then every 100 and 365", () => {
+  for (const n of [7, 14, 30, 60, 90, 100, 365, 200, 300, 400, 730, 1000, 1095]) assert.equal(E.celebration(n).kind, "milestone", String(n));
+  for (const n of [1, 6, 8, 21, 28, 35, 50, 99, 101, 150, 250, 364, 366, 450]) assert.equal(E.celebration(n).kind, "daily", String(n));
+  assert.equal(E.isMilestone(0), false);
+  assert.equal(E.isMilestone(45, { list: [45], every: [] }), true); // configurable
+});

@@ -119,6 +119,16 @@ const Engine = (() => {
     return n;
   }
 
-  return { GAPS, learnt, dayOf, fresh, ensureDay, more, current, choices, flipped, wordChoices, answer, completed, streak, shuffle };
+  // Streak celebration rules (no drawing here). Spirits rotate by streak day, not weekday: day 1 -> spirit 0 ... day 7 -> 6,
+  // day 8 -> 0. Milestones replace the daily spirit with the diamond merge. Beyond its first time, every multiple of a number in
+  // `every` is a milestone too (200, 300, 730...). Add days to `list` to add milestones; the animation needs no change.
+  const MILESTONES = { list: [7, 14, 30, 60, 90, 100, 365], every: [100, 365] };
+  function isMilestone(n, m = MILESTONES) {
+    if (!Number.isInteger(n) || n < 1) return false;
+    return m.list.includes(n) || m.every.some(k => n > k && n % k === 0);
+  }
+  const celebration = (n, m = MILESTONES) => isMilestone(n, m) ? { kind: "milestone", streak: n } : { kind: "daily", streak: n, spirit: (Math.max(1, n) - 1) % 7 };
+
+  return { GAPS, MILESTONES, isMilestone, celebration, learnt, dayOf, fresh, ensureDay, more, current, choices, flipped, wordChoices, answer, completed, streak, shuffle };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
