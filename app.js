@@ -9,6 +9,7 @@
 
   let cards = [], byW = {}, total = 1059, fmt = n => n.toLocaleString("en-GB"), tab = "today", result = null, filter = "all", query = "";
   let S = load();
+  if (!S.settings.recVoice) { S.settings.voice = "rec"; S.settings.recVoice = 1; } // recorded voice is the default
 
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return { ...Engine.fresh(), ...s, settings: { ...Engine.fresh().settings, ...s.settings } }; } catch {}
@@ -49,6 +50,17 @@
       if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "zh-CN";
       speechSynthesis.speak(u);
     }
+  }
+
+  // Recorded natural voice (Kokoro "Yunxi"): word, then sentence, from audio/. Falls back to the phone's voice.
+  const player = new Audio(); player.preload = "auto";
+  const RATE = { 0.6: 0.75, 0.85: 1, 1: 1.15 };
+  function playCard(c) {
+    if (S.settings.voice !== "rec" || !c.a) return speak(c.w, c.x);
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    const files = [...c.a];
+    const next = () => { const f = files.shift(); if (!f) return; player.src = "audio/" + f; player.playbackRate = RATE[S.settings.rate] ?? 1; player.play().catch(() => speak(c.w, c.x)); };
+    player.onended = next; player.pause(); next();
   }
 
   const marked = c => esc(c.x).replace(esc(c.w), `<mark>${esc(c.w)}</mark>`);
@@ -166,10 +178,10 @@
       </div>
       <p class="note">Changes to words a day start tomorrow.</p>
       <h2>Voice</h2>
-      ${(() => { const vs = zhVoices(), cur = pickVoice(); return vs.length ? `<div class="list">${vs.map(v => `<button class="row" style="min-height:52px" data-voice="${esc(v.voiceURI)}"><span class="mid"><div>${esc(voiceLabel(v))}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${cur && v.voiceURI === cur.voiceURI ? "✓" : ""}</span></button>`).join("")}</div>`
-        : `<div class="list"><div class="set"><span class="small muted">No Chinese voice found on this device yet.</span></div></div>`; })()}
-      <p class="note">Now using: <b>${esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample.</p>
-      <p class="note">For a more natural voice, download one on your iPhone (once, about 2 minutes): <b>Settings → Accessibility → Read &amp; Speak → Voices → Chinese (China mainland)</b>, pick a voice marked <b>Premium</b> or <b>Enhanced</b> (for example Lilian or Yu-shu) and tap download. Then close and reopen this app and choose it here.</p>
+      ${(() => { const vs = zhVoices(), rec = S.settings.voice === "rec", cur = rec ? null : pickVoice();
+        const row = (id, label, on) => `<button class="row" style="min-height:52px" data-voice="${esc(id)}"><span class="mid"><div>${label}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${on ? "✓" : ""}</span></button>`;
+        return `<div class="list">${row("rec", "Yunxi · recorded, natural", rec)}${vs.map(v => row(v.voiceURI, esc(voiceLabel(v)) + ' <span class="small muted">· iPhone voice</span>', cur && v.voiceURI === cur.voiceURI)).join("")}</div>`; })()}
+      <p class="note">Now using: <b>${S.settings.voice === "rec" ? "Yunxi (recorded)" : esc(pickVoice() ? voiceLabel(pickVoice()) : "the iPhone default")}</b>. Tap a voice to choose it and hear a sample. Recorded audio works offline; the iPhone voice reads cards that have no recording yet.</p>
       <h2>Streak on the app icon</h2>
       <div class="list"><div class="set"><span class="small">${badgeOn ? "On: the icon shows your streak." : standalone ? "Shows your streak as a number on the icon." : "First add this app to your Home Screen: Share → Add to Home Screen. Then open it from there."}</span>
         ${badgeOn ? "" : standalone && "Notification" in window ? `<button class="secondary" style="width:auto;margin:0;padding:0 16px" data-act="badge">Turn on</button>` : ""}</div></div>
@@ -178,7 +190,7 @@
       <div class="list"><button class="danger" data-act="reset-all">Reset all progress</button></div>
       <p class="note">Progress is saved on this phone only, in this app. Deleting the app from the Home Screen or clearing Safari data erases it.</p>
       <h2>About</h2>
-      <p class="note">HSK 5 (HSK 3.0) words: <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> by Yanis Zafirópulos, MIT licence. Example sentences written with Claude. ${cards.length} of ${fmt(total)} words have cards so far.</p>`;
+      <p class="note">HSK 5 (HSK 3.0) words: <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> by Yanis Zafirópulos, MIT licence. Example sentences written with Claude. Recorded voice: Kokoro (Apache 2.0) speaker "Yunxi", made with sherpa-onnx. ${cards.length} of ${fmt(total)} words have cards so far.</p>`;
   }
 
   // ---------- Router and events ----------
@@ -195,11 +207,11 @@
     if (el.dataset.pick != null) return pick(+el.dataset.pick);
     if (el.dataset.filter) { filter = el.dataset.filter; renderBank(); return; }
     if (el.dataset.word && el.classList.contains("row")) return openWord(el.dataset.word);
-    if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); speak("你好，我们开始学习吧。"); return; }
+    if (el.dataset.voice) { S.settings.voice = el.dataset.voice; save(); renderSettings(); if (el.dataset.voice === "rec") playCard(cards[0]); else speak("你好，我们开始学习吧。"); return; }
     if (el.dataset.set) { const v = +el.dataset.val; S.settings[el.dataset.set] = v; save(); renderSettings(); return; }
     const act = el.dataset.act, t = today();
-    if (act === "speak") { const c = byW[$(".card").dataset.w]; speak(c.w, c.x); }
-    if (act === "speak-sheet") { const c = byW[el.dataset.word]; speak(c.w, c.x); }
+    if (act === "speak") playCard(byW[$(".card").dataset.w]);
+    if (act === "speak-sheet") playCard(byW[el.dataset.word]);
     if (act === "next") { result = null; renderToday(); }
     if (act === "more") { Engine.more(S, cards, t, 5); save(); renderToday(); }
     if (act === "close") sheet.close();

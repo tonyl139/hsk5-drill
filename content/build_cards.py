@@ -6,11 +6,16 @@ toneless pinyin matches pypinyin (polyphones such as 了/得/地 can differ: tho
 warnings to check by hand); meaning over 5 words (warning); distractors differ.
 Run: python3 content/build_cards.py   (needs: pip install pypinyin)
 """
-import glob, json, os, re, sys, unicodedata
+import glob, hashlib, json, os, re, sys, unicodedata
 from pypinyin import lazy_pinyin, Style
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HANZI = re.compile(r"[\u4e00-\u9fff]")
+
+
+def audio_file(text):  # same names as content/make_audio.py
+    name = hashlib.sha1(("kokoro-yunxi:" + text).encode()).hexdigest()[:12] + ".mp3"
+    return name if os.path.exists(os.path.join(ROOT, "audio", name)) else None
 
 
 def plain(s):
@@ -42,7 +47,11 @@ def main():
             if plain(xp) != toneless(x): warnings.append(f"{tag}: sentence pinyin differs from pypinyin ({toneless(x)})")
             if len(m.replace(";", " ").split()) > 5 and not m.startswith("classifier"): warnings.append(f"{tag}: meaning over 5 words")
             if len(e.split()) > 9: warnings.append(f"{tag}: translation over 9 words")
-            cards.append({"w": w, "p": p, "m": m, "x": x, "xp": xp, "e": e, "d": d, "r": rank.get(w, 10**6)})
+            card = {"w": w, "p": p, "m": m, "x": x, "xp": xp, "e": e, "d": d, "r": rank.get(w, 10**6)}
+            aw, ax = audio_file(w), audio_file(x)
+            if aw and ax: card["a"] = [aw, ax]
+            else: warnings.append(f"{tag}: no recorded audio yet (run content/make_audio.py)")
+            cards.append(card)
     cards.sort(key=lambda c: c["r"])
     for line in warnings: print("warn ", line)
     for line in errors: print("ERROR", line)

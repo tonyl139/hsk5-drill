@@ -1,0 +1,73 @@
+"""Record natural audio for every card: the word and the sentence, as audio/<hash>.mp3.
+
+Voice: Kokoro v1.0 multi-lang (Apache 2.0) speaker zm_yunxi (id 50), run locally with sherpa-onnx.
+Needs: pip install sherpa-onnx soundfile pypinyin; ffmpeg; the model folder from
+https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2
+Run: python3 content/make_audio.py /path/to/kokoro-multi-lang-v1_0   then  python3 content/build_cards.py
+Files that exist are skipped, so adding cards only records the new ones.
+A one-character word whose usual reading differs from the card's (弹 dàn vs tán) is spoken with a
+homophone that has only the card's reading, so the word audio says the right sound.
+"""
+import glob, hashlib, json, os, subprocess, sys, tempfile
+import sherpa_onnx, soundfile as sf
+from pypinyin import pinyin, lazy_pinyin, Style
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SPEAKER, VOICE_TAG = 50, "kokoro-yunxi"
+OVERRIDES = {"待": "呆"}  # dāi: no clean homophone by pypinyin; Kokoro reads 呆 as dāi
+
+
+def audio_name(text):
+    return hashlib.sha1((VOICE_TAG + ":" + text).encode()).hexdigest()[:12] + ".mp3"
+
+
+def engine(m):
+    m = m.rstrip("/") + "/"
+    cfg = sherpa_onnx.OfflineTtsConfig(
+        model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(
+            model=m + "model.onnx", voices=m + "voices.bin", tokens=m + "tokens.txt", data_dir=m + "espeak-ng-data",
+            dict_dir=m + "dict", lexicon=m + "lexicon-us-en.txt," + m + "lexicon-zh.txt"), num_threads=4),
+        rule_fsts=f"{m}date-zh.fst,{m}phone-zh.fst,{m}number-zh.fst")
+    return sherpa_onnx.OfflineTts(cfg)
+
+
+def rows():
+    for path in sorted(glob.glob(os.path.join(ROOT, "content", "cards_*.json"))):
+        yield from json.load(open(path, encoding="utf-8"))
+
+
+def spoken_word(w, p, pool):
+    """The text to speak for the word, so its audio has the card's reading."""
+    if w in OVERRIDES: return OVERRIDES[w]
+    if len(w) != 1: return w
+    target = p.strip().lower()
+    if lazy_pinyin(w, style=Style.TONE)[0] == target: return w
+    for c in pool:
+        if c != w and lazy_pinyin(c, style=Style.TONE)[0] == target and len(pinyin(c, style=Style.TONE, heteronym=True)[0]) == 1:
+            return c
+    print("  no clean homophone for", w, p)
+    return w
+
+
+def main(model_dir):
+    out = os.path.join(ROOT, "audio"); os.makedirs(out, exist_ok=True)
+    words = json.load(open(os.path.join(ROOT, "content", "hsk5_words.min.json"), encoding="utf-8"))
+    pool = sorted({ch for w in words for ch in w["s"]} | {ch for r in rows() for ch in r[3]})
+    tts, made = None, 0
+    for w, p, m, x, xp, e, d in rows():
+        for kind, text, speed in (("word", spoken_word(w, p, pool), 0.8), ("sentence", x, 0.9)):
+            f = os.path.join(out, audio_name(w if kind == "word" else x))
+            if os.path.exists(f): continue
+            if kind == "word" and text != w: print(f"  {w} ({p}) spoken as {text}")
+            tts = tts or engine(model_dir)
+            g = tts.generate(text, sid=SPEAKER, speed=speed)
+            with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+                sf.write(tmp.name, g.samples, g.sample_rate)
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-af", "silenceremove=start_periods=1:start_threshold=-50dB",
+                                "-ac", "1", "-b:a", "48k", f], check=True)
+            made += 1
+    print(f"recorded {made} new files into audio/")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
