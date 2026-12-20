@@ -59,17 +59,17 @@ test("right answer sets box and due day; missed today means box 1", () => {
   assert.equal(s.progress.w1.box, 1);
 });
 
-test("boxes climb through the gaps and stop at 7", () => {
+test("boxes climb through the gaps and stop at 8", () => {
   const s = E.fresh();
   let day = 100;
   s.days[day] = { queue: ["w0"], missed: [], done: [], completed: false };
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     s.days[day] = { queue: ["w0"], missed: [], done: [], completed: false };
     E.answer(s, byW.w0, "m0", day);
     day = s.progress.w0.due;
   }
-  assert.equal(s.progress.w0.box, 7);
-  assert.equal(E.GAPS[6], 60);
+  assert.equal(s.progress.w0.box, 8);
+  assert.deepEqual(E.GAPS, [1, 3, 7, 14, 30, 60, 120, 240]);
 });
 
 test("the day completes only when every card is answered right", () => {
@@ -168,4 +168,40 @@ test("celebration: milestones from the list, then every 100 and 365", () => {
   for (const n of [1, 6, 8, 21, 28, 35, 50, 99, 101, 150, 250, 364, 366, 450]) assert.equal(E.celebration(n).kind, "daily", String(n));
   assert.equal(E.isMilestone(0), false);
   assert.equal(E.isMilestone(45, { list: [45], every: [] }), true); // configurable
+});
+
+// Day size: reviews first, new words fill the rest.
+const withDue = (n, day) => { const s = E.fresh(); for (let i = 0; i < n; i++) s.progress["w" + i] = { box: 1, due: day - (i % 3), first: day - 5, right: 1, wrong: 0, picks: [] }; return s; };
+
+test("day size: 4 reviews due -> 4 reviews + 10 new", () => {
+  const d = E.ensureDay(withDue(4, 200), cards, 200);
+  assert.equal(d.queue.length, 14); assert.equal(d.fresh, 10);
+});
+
+test("day size: 14 reviews due -> 14 reviews + 6 new (20 in all)", () => {
+  const d = E.ensureDay(withDue(14, 200), cards, 200);
+  assert.equal(d.queue.length, 20); assert.equal(d.fresh, 6);
+  assert.deepEqual(d.queue.slice(14), ["w14", "w15", "w16", "w17", "w18", "w19"]);
+});
+
+test("day size: 25 reviews due -> the 20 most overdue, no new words", () => {
+  const s = withDue(25, 200), d = E.ensureDay(s, cards, 200);
+  assert.equal(d.queue.length, 20); assert.equal(d.fresh, 0);
+  const dues = d.queue.map(w => s.progress[w].due);
+  assert.deepEqual(dues, [...dues].sort((a, b) => a - b));
+  assert.ok(d.queue.every(w => s.progress[w]));
+});
+
+test("day size follows the Cards a day setting; old saves without it get 20", () => {
+  const s = withDue(25, 200); s.settings.cards = 30;
+  const d = E.ensureDay(s, cards, 200);
+  assert.equal(d.queue.length, 30); assert.equal(d.fresh, 5);
+  const old = withDue(14, 200); delete old.settings.cards; old.settings.reviewCap = 10;
+  assert.equal(E.ensureDay(old, cards, 200).queue.length, 20);
+});
+
+test("5 more words still adds new words on a review-only day", () => {
+  const s = withDue(25, 200); E.ensureDay(s, cards, 200);
+  E.more(s, cards, 200);
+  assert.equal(s.days[200].queue.length, 25);
 });

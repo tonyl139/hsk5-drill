@@ -222,6 +222,7 @@
           <p class="day-label muted small">${streak === 1 ? "day" : "days"} in a row</p>
           <p class="headline">Done for today</p>
           <p class="score"><b>${firstTry} of ${d.done.length}</b> right first try</p>
+          ${d.fresh === 0 && left ? `<p class="muted small" style="margin:10px 0 0">No new words today: reviews come first.</p>` : ""}
           ${more}</div>
         ${missed.length ? `<h2>Missed today</h2><div class="list">${missed.map(x => { const c = byW[x]; return `<button class="row" data-word="${esc(x)}"><span class="zh">${esc(c.w)}</span>
           <span class="mid"><div>${esc(c.p)}</div><div class="small muted">${esc(c.m)}</div></span></button>`; }).join("")}</div>
@@ -346,13 +347,13 @@
     const weekday = (new Date().getDay() + 6) % 7, end = t + (6 - weekday), start = end - 83;
     const cal = Array.from({ length: 84 }, (_, i) => { const d = start + i; return `<i class="${d > t ? "future" : Engine.completed(S, d) ? "on" : ""}${d === t ? " today" : ""}" title=""></i>`; }).join("");
     const weeks = Array.from({ length: 8 }, (_, i) => { const hi = t - (7 - i) * 7 + 6, lo = hi - 6, a = S.attempts.filter(x => x.day >= lo && x.day <= hi); return a.length ? Math.round(a.filter(x => x.ok).length / a.length * 100) : null; });
-    const boxes = Array.from({ length: 7 }, (_, i) => learnt.filter(([, p]) => p.box === i + 1).length), maxBox = Math.max(1, ...boxes);
+    const boxes = Array.from({ length: Engine.GAPS.length }, (_, i) => learnt.filter(([, p]) => p.box === i + 1).length), maxBox = Math.max(1, ...boxes);
     view.innerHTML = `<h1>Stats</h1>
       <div class="tiles"><div class="tile"><div class="muted small">Learnt</div><div class="n">${learnt.length}</div><div class="tiny muted">of ${fmt(total)} HSK 5 words</div></div>
         <div class="tile"><div class="muted small">Streak</div><div class="n">${Theme.emblem(streak)}${plural(streak, "day")}</div><div class="tiny muted">Best ${plural(best, "day")} · <span class="zh">${Theme.forStreak(streak).short || Theme.forStreak(streak).zh}</span></div></div></div>
       <h2>Last 12 weeks</h2><div class="panel"><div class="cal" aria-label="Days completed in the last 12 weeks">${cal}</div><p class="tiny muted" style="margin:10px 0 0">Coloured: every card answered right. Columns are weeks, Monday on top.</p></div>
       <h2>Accuracy by week</h2><div class="panel"><div class="bars">${weeks.map((v, i) => `<div><span>${v == null ? "–" : v + "%"}</span><b class="${v == null ? "none" : ""}" style="height:${(v ?? 0) * 0.8}px"></b><span>${i === 7 ? "Now" : `-${7 - i}w`}</span></div>`).join("")}</div></div>
-      <h2>Words per box</h2><div class="panel"><div class="bars">${boxes.map((v, i) => `<div><span>${v}</span><b class="${v ? "" : "none"}" style="height:${(v / maxBox) * 80}px"></b><span>${Engine.GAPS[i]}d</span></div>`).join("")}</div><p class="tiny muted" style="margin:10px 0 0">Each box is reviewed after the days shown. Box 7 is nearly mastered.</p></div>`;
+      <h2>Words per box</h2><div class="panel"><div class="bars">${boxes.map((v, i) => `<div><span>${v}</span><b class="${v ? "" : "none"}" style="height:${(v / maxBox) * 80}px"></b><span>${Engine.GAPS[i]}d</span></div>`).join("")}</div><p class="tiny muted" style="margin:10px 0 0">Each box is reviewed after the days shown. Box 8 is mastered.</p></div>`;
   }
 
   // ---------- Settings ----------
@@ -362,12 +363,12 @@
     const badgeOn = "Notification" in window && Notification.permission === "granted";
     view.innerHTML = `<h1>Settings</h1>
       <div class="list">
-        <div class="set"><span>New words a day</span>${seg("perDay", [[5, "5"], [10, "10"], [15, "15"], [20, "20"]])}</div>
-        <div class="set"><span>Reviews a day</span>${seg("reviewCap", [[5, "5"], [10, "10"], [20, "20"]])}</div>
+        <div class="set"><span>Cards a day</span>${seg("cards", [[20, "20"], [30, "30"], [40, "40"]])}</div>
+        <div class="set"><span>New words, at most</span>${seg("perDay", [[5, "5"], [10, "10"], [15, "15"], [20, "20"]])}</div>
         <div class="set"><span>Choices</span>${seg("choices", [[2, "2"], [3, "3"]])}</div>
         <div class="set"><span>Voice speed</span>${seg("rate", [[0.6, "Slow"], [0.85, "Normal"], [1, "Natural"]])}</div>
       </div>
-      <p class="note">Changes to words a day start tomorrow.</p>
+      <p class="note">Reviews come first, so none pile up; new words fill the rest of the day. About 6 minutes for 20 cards. Changes start tomorrow.</p>
       <h2>Voice</h2>
       ${(() => { const vs = zhVoices(), rec = S.settings.voice === "rec", cur = rec ? null : pickVoice();
         const row = (id, label, on) => `<button class="row" style="min-height:52px" data-voice="${esc(id)}"><span class="mid"><div>${label}</div></span><span aria-hidden="true" style="color:var(--accent);font-weight:700">${on ? "✓" : ""}</span></button>`;

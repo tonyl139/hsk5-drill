@@ -1,7 +1,7 @@
 // DrillEngine: the learning rules from HSK5-spec.md, with no DOM, so Node can test it.
 // A "day" is a whole number: calendar days since 1 Jan 1970 in the phone's own time zone.
 const Engine = (() => {
-  const GAPS = [1, 2, 4, 7, 15, 30, 60]; // box 1..7 -> days to next review
+  const GAPS = [1, 3, 7, 14, 30, 60, 120, 240]; // box 1..8 -> days to next review (box 8 = mastered, back every 240 days)
   const MAX_ATTEMPTS = 5000;
 
   const dayOf = (date = new Date()) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
@@ -11,22 +11,26 @@ const Engine = (() => {
     progress: {}, // word -> {box, due, first, right, wrong, picks: [last 3 wrong picks], off: suspended}
     attempts: [], // {w, day, pick, ok, t}
     days: {}, // day -> {queue: [word], missed: [word], done: [word], completed: bool}
-    settings: { perDay: 10, reviewCap: 10, choices: 3, rate: 0.85 },
+    settings: { cards: 20, perDay: 10, choices: 3, rate: 0.85 }, // cards = most a day starts with; perDay = most new words
   });
 
   const isNew = (s, w) => !s.progress[w];
   const learnt = s => Object.entries(s.progress).filter(([, p]) => p.first != null);
 
-  // Build today's queue once: due reviews (oldest first, capped), then new words in rank order.
+  // Build today's queue once. Reviews come first, most overdue first, up to the day's size (settings.cards);
+  // new words fill what is left, up to settings.perDay. So reviews are never left to pile up: on a busy day
+  // there are fewer new words, or none ("5 more words" can still add some).
   function ensureDay(s, cards, today) {
     if (s.days[today]) return s.days[today];
+    const size = s.settings.cards || 20;
     const due = Object.entries(s.progress)
       .filter(([, p]) => !p.off && p.due <= today)
       .sort((a, b) => a[1].due - b[1].due)
-      .slice(0, s.settings.reviewCap)
+      .slice(0, size)
       .map(([w]) => w);
-    const fresh = cards.filter(c => isNew(s, c.w)).slice(0, s.settings.perDay).map(c => c.w);
-    s.days[today] = { queue: [...due, ...fresh], missed: [], done: [], completed: false };
+    const room = Math.max(0, Math.min(s.settings.perDay, size - due.length));
+    const fresh = cards.filter(c => isNew(s, c.w)).slice(0, room).map(c => c.w);
+    s.days[today] = { queue: [...due, ...fresh], missed: [], done: [], completed: false, fresh: fresh.length };
     return s.days[today];
   }
 
@@ -100,7 +104,7 @@ const Engine = (() => {
       d.queue.push(card.w); // comes back until answered right
     } else {
       p.right++;
-      p.box = d.missed.includes(card.w) ? 1 : Math.min(p.box + 1, 7);
+      p.box = d.missed.includes(card.w) ? 1 : Math.min(p.box + 1, GAPS.length);
       p.due = today + GAPS[p.box - 1];
       p.first = p.first ?? today; // learnt once answered right
       d.done.push(card.w);
