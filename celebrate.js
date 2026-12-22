@@ -937,15 +937,16 @@ const Celebrate = (() => {
     };
     audio?.addEventListener?.("statechange", startSound);
     startSound();
-    let last = performance.now(), raf = 0, finished = false;
+    let last = performance.now(), raf = 0, finished = false, moved = last, deaf = false; // deaf: the audio clock died (app left mid-scene), go on without it
     const finish = () => { if (finished) return; finished = true; el.classList.add("ended"); const b = el.querySelector(".cheer-go"); b.disabled = false; b.focus({ preventScroll: true }); };
     const frame = now => {
       let dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
       if (!reduce) {
         startSound();
-        const before = env.t, ta = clock ? clock() : audioTime(now);
+        const before = env.t, ta = clock ? clock() : deaf ? null : audioTime(now);
         if (clock) env.t = ta; else if (ta != null) env.t = Math.max(env.t, Math.min(ta, env.t + 0.1)); else env.t += dt;
         dt = Math.min(0.05, Math.max(0, env.t - before)); // particles move with scene time
+        if (dt > 0) moved = now; else if (!clock && now - moved > 1000) deaf = true;
         if (dt === 0 && before > 0) { raf = requestAnimationFrame(frame); return; } // the clock hasn't moved: keep the picture
       }
       env.dt = dt;

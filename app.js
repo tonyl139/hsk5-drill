@@ -62,13 +62,27 @@
   const RATE = { 0.6: 0.9, 0.85: 1, 1: 1.08 }; // Web Audio speed also shifts pitch, so keep the change mild
   let actx = null, out = null, source = null, token = 0;
   const buffers = new Map();
+  // After the app has been in the background, iPhone can leave the sound system claiming to run while making no
+  // sound. It can't be repaired, only replaced, and only inside a tap: so mark it here, and audioUnlock swaps it.
+  let stale = false, lastClock = null, notRunning = 0;
+  // It can also die while the app is open. So once a second: "running" with a clock that stands still, or not
+  // running for 5 s (iPhone's own pause after speaking is shorter), means the next tap gets a new one.
+  setInterval(() => {
+    if (!actx || document.hidden) { lastClock = null; notRunning = 0; return; }
+    if (actx.state === "running") { notRunning = 0; if (actx.currentTime === lastClock) stale = true; lastClock = actx.currentTime; }
+    else { lastClock = null; if (++notRunning >= 5) stale = true; }
+  }, 1000);
+  const LOAD_MS = 4000; // longest wait for a recording once it is due; then the iPhone voice reads the sentence
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   // Always "playback": switching to "ambient" for the chime and back is the likely reason the next card did not auto-play on iPhone (v19).
   function audioUnlock() { // must run inside the tap
     try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (actx && (stale || actx.state === "closed")) { const old = actx; actx = null; source = null; buffers.clear(); old.close?.().catch(() => {}); }
+    stale = false;
     if (!actx) {
+      lastClock = null; notRunning = 0;
       actx = new AC();
       const gain = actx.createGain(); gain.gain.value = 1.26; // sentence boost: 1.4 was slightly too loud, 10% softer
       const limit = actx.createDynamicsCompressor(); // stops the boost from clipping
@@ -147,12 +161,15 @@
     try {
       if (!actx) throw new Error("no Web Audio");
       await soundFree(my);
-      const buf = await loaded;
+      const buf = await Promise.race([loaded, wait(LOAD_MS).then(() => null)]);
       if (my !== token) return;
-      if (actx.state !== "running") throw new Error(actx.state);
+      if (!buf) { buffers.delete(c.a); return speak(c.x); } // weak signal: don't leave silence
+      if (actx.state !== "running") { stale = true; throw new Error(actx.state); }
       const s = actx.createBufferSource(); s.buffer = buf; s.playbackRate.value = RATE[S.settings.rate] ?? 1;
       s.connect(out); s.onended = () => { if (source === s) source = null; };
-      source = s; s.start();
+      source = s; const ac = actx, t0 = ac.currentTime; s.start();
+      await wait(600);
+      if (my === token && source === s && ac.currentTime === t0) { stale = true; source = null; speak(c.x); } // frozen: no sound came out
     } catch {
       if (my !== token) return;
       fallback.src = "audio/" + c.a;
@@ -423,7 +440,7 @@
   });
   document.addEventListener("input", e => { if (e.target.matches(".search")) { query = e.target.value; const pos = e.target.selectionStart; renderBank(); const s = $(".search"); s.focus(); s.setSelectionRange(pos, pos); } });
   sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { updateBadge(); if (tab === "today" && !result) renderToday(); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stale = true; else { updateBadge(); if (tab === "today" && !result) renderToday(); } });
   if ("speechSynthesis" in window) { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged", () => { if (tab === "settings") renderSettings(); }); }
 
   fetch("data/cards.json").then(r => r.json()).then(data => {
